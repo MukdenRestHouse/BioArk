@@ -1,0 +1,61 @@
+<Slide style={{ width: 1280, height: 720, padding: '0 60px', background: '#FFFFFF', display: 'flex', flexDirection: 'column', fontFamily: 'Noto Sans SC' }}>
+  <Box style={{ height: 64, width: '100%', background: '#1E4FA8', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: '0 26px' }}>
+    <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#FFFFFF' }}>模型切换与稳定性修复</Text>
+    <Text style={{ fontSize: 16, color: '#B9CCEA' }}>06 · Runtime</Text>
+  </Box>
+
+  <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', paddingTop: 22, paddingBottom: 14 }}>
+    <Box style={{ display: 'flex', flexDirection: 'row', flex: 1, gap: 28 }}>
+      <Box style={{ flex: 3, display: 'flex', flexDirection: 'column' }}>
+        <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#1E4FA8', marginBottom: 10 }}>本周运行时改动</Text>
+        {[
+          { t: '模型切换', d: '默认模型改为 qwen3.5:9b（本地 Ollama），兼顾能力与硬件' },
+          { t: '上下文扩展', d: 'num_ctx 由 4096 提升到 16384，避免长 prompt 被截断' },
+          { t: '关闭思考模式', d: 'think:false，答案直接写入 content，不再被思考 token 挤占' },
+          { t: '智能路由', d: '总控默认直接回答；仅实时数据 / 最新证据才委派专业 Agent' },
+          { t: '降级策略', d: '专业 Agent 拒绝或工具失败时，总控用自身知识补充并标注未核验' }
+        ].map((it, i) => (
+          <Box key={i} style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingTop: 11, paddingBottom: 11, borderBottom: i < 4 ? '1px solid #EDF1F6' : 'none' }}>
+            <Box style={{ width: 22, height: 22, borderRadius: 11, background: '#E8EFF8', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
+              <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1E4FA8' }}>{i + 1}</Text>
+            </Box>
+            <Box style={{ flex: 1 }}>
+              <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1A2230' }}>{it.t}</Text>
+              <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 3, lineHeight: 1.45 }}>{it.d}</Text>
+            </Box>
+          </Box>
+        ))}
+      </Box>
+
+      <Box style={{ width: 1, background: '#D6DCE5' }} />
+
+      <Box style={{ flex: 2, display: 'flex', flexDirection: 'column' }}>
+        <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#1E4FA8', marginBottom: 12 }}>修复效果</Text>
+        <Box style={{ display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
+          {[
+            { n: '16K', t: '上下文窗口', s: '原 4K → 16K' },
+            { n: '0', t: '截断次数', s: '修复后实测' },
+            { n: '96', t: '测试通过', s: '全量回归' }
+          ].map((k, i) => (
+            <Box key={i} style={{ flex: 1, background: '#F7F9FC', border: '1px solid #E8EFF8', borderRadius: 5, padding: '12px 16px', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Box style={{ display: 'flex', flexDirection: 'column' }}>
+                <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#4A5568' }}>{k.t}</Text>
+                <Text style={{ fontSize: 13, color: '#8B97A8', marginTop: 3 }}>{k.s}</Text>
+              </Box>
+              <Text style={{ fontSize: 42, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1 }}>{k.n}</Text>
+            </Box>
+          ))}
+        </Box>
+      </Box>
+    </Box>
+
+    <Box style={{ marginTop: 14, background: '#E8EFF8', borderLeft: '4px solid #1E4FA8', padding: '11px 18px' }}>
+      <Text style={{ fontSize: 18, color: '#1A2230' }}>症状「模型不返回文本」已定位并解决：根因是上下文占满后思考 token 挤掉正文。</Text>
+    </Box>
+  </Box>
+
+  <Box style={{ height: 24, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>BioArk · 本周进展汇报</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>07 / 10</Text>
+  </Box>
+</Slide>

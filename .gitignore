@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+resource_registry/registry.db
+.env
+*.log
+
+# 本地运行产物与编辑器/助手缓存（不入库）
+.tmp/
+.slidep/
+.workbuddy/
+.vscode/
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+Thumbs.db

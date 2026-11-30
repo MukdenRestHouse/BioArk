@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: globalbrain-postgres
+    environment:
+      POSTGRES_DB: globalbrain
+      POSTGRES_USER: globalbrain
+      POSTGRES_PASSWORD: ${GLOBALBRAIN_DB_PASSWORD:?Set GLOBALBRAIN_DB_PASSWORD before starting Postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - globalbrain_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U globalbrain -d globalbrain"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  globalbrain_pgdata:

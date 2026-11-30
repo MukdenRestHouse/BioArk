@@ -1,0 +1,55 @@
+<Slide style={{ width: 1280, height: 720, padding: '0 60px', background: '#FFFFFF', display: 'flex', flexDirection: 'column', fontFamily: 'Noto Sans SC' }}>
+  <Box style={{ height: 64, width: '100%', background: '#1E4FA8', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: '0 26px' }}>
+    <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#FFFFFF' }}>驾驶舱 UI 重构</Text>
+    <Text style={{ fontSize: 16, color: '#B9CCEA' }}>05 · Cockpit</Text>
+  </Box>
+
+  <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', paddingTop: 22, paddingBottom: 14 }}>
+    <Box style={{ display: 'flex', flexDirection: 'row', flex: 1, gap: 26 }}>
+      <Box style={{ flex: 2, display: 'flex', flexDirection: 'column' }}>
+        <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#8B97A8' }}>重构前</Text>
+        <Text style={{ fontSize: 16, color: '#8B97A8', marginTop: 4, marginBottom: 16 }}>单页堆叠 · 信息拥挤 · 调试面板混入</Text>
+        {[
+          '所有内容挤在一页，地图、指标、资源列表互相争空间',
+          '「MCP 工具工作台」「资源自治中心」对终端用户无意义',
+          '地图与实时指标割裂，缺少统一的视图切换',
+          '资源总量与领域数量被反复强调，却缺少可操作入口'
+        ].map((p, i) => (
+          <Box key={i} style={{ display: 'flex', flexDirection: 'row', gap: 10, paddingTop: 11, paddingBottom: 11, borderBottom: '1px solid #EDF1F6' }}>
+            <Text style={{ fontSize: 16, color: '#D9534F', fontWeight: 'bold', lineHeight: 1.5 }}>×</Text>
+            <Text style={{ fontSize: 16, color: '#4A5568', lineHeight: 1.5, flex: 1 }}>{p}</Text>
+          </Box>
+        ))}
+      </Box>
+
+      <Box style={{ width: 1, background: '#D6DCE5' }} />
+
+      <Box style={{ flex: 3, display: 'flex', flexDirection: 'column' }}>
+        <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1E4FA8' }}>重构后</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 4, marginBottom: 14 }}>侧边栏导航 + 卡片网格 + 视图切换</Text>
+        <Box style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+          {[
+            { t: '统一导航骨架', d: '左侧边栏 + 主区卡片网格，7 个资源一级域一键切换' },
+            { t: '地图与指标联动', d: '世界地图叠加 World Bank 18 个白名单指标，标注来源与时间' },
+            { t: '资源利用 619 视图', d: '分级分布、12 能力域、16 规划 MCP，支持自然语言找资源' },
+            { t: '精简无关面板', d: '移除调试型工作台，只保留对用户有意义的分析与操作' }
+          ].map((c, i) => (
+            <Box key={i} style={{ width: '48%', background: '#F7F9FC', border: '1px solid #E8EFF8', borderLeft: '3px solid #1E4FA8', borderRadius: 4, padding: '13px 14px' }}>
+              <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1A2230' }}>{c.t}</Text>
+              <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 6, lineHeight: 1.45 }}>{c.d}</Text>
+            </Box>
+          ))}
+        </Box>
+      </Box>
+    </Box>
+
+    <Box style={{ marginTop: 14, background: '#E8EFF8', borderLeft: '4px solid #1E4FA8', padding: '11px 18px' }}>
+      <Text style={{ fontSize: 18, color: '#1A2230' }}>界面定位从「展示面板」转为「可操作的驾驶舱」：看得懂、点得动、查得到来源。</Text>
+    </Box>
+  </Box>
+
+  <Box style={{ height: 24, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>BioArk · 本周进展汇报</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>06 / 10</Text>
+  </Box>
+</Slide>

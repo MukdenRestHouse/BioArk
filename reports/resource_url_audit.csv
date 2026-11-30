@@ -1,0 +1,620 @@
+﻿resource_id,resource_name,original_url,url_status,http_status,final_url,content_type,method,error,checked_at
+GB-006978AEBFC5,Great Expectations,greatexpectations.io,reachable,200,https://greatexpectations.io/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:37:55.313608+00:00
+GB-026FF93A36C5,GEBCO,gebco.net,reachable,200,https://www.gebco.net/,text/html; charset=utf-8,HEAD,,2026-11-18T01:37:55.313608+00:00
+GB-047C59A82113,Qlib （微软）,github.com/microsoft/qlib,reachable,200,https://github.com/microsoft/qlib,text/html; charset=utf-8,HEAD,,2026-11-18T01:37:55.313608+00:00
+GB-048AAC49BA6F,Signal K,signalk.org,reachable,200,https://signalk.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:37:55.314621+00:00
+GB-04DAAAB37971,Apache Fineract,fineract.apache.org,reachable,200,https://fineract.apache.org/,text/html,HEAD,,2026-11-18T01:37:56.144867+00:00
+GB-05331B95D72D,OR-Tools+ 海运路由,developers.google.com/optimization,reachable,200,https://developers.google.com/optimization,text/html; charset=utf-8,HEAD,,2026-11-18T01:37:56.456440+00:00
+GB-053AF30B880B,OSM+Wikipedia 地理标注,openstreetmap.org,reachable,200,https://www.openstreetmap.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:37:56.658367+00:00
+GB-061BBE68F59A,SUMO,eclipse.dev/sumo,reachable,200,https://eclipse.dev/sumo/,text/html,HEAD,,2026-11-18T01:37:57.097778+00:00
+GB-06306E92D9A5,PMTiles,github.com/protomaps/PMTiles,reachable,200,https://github.com/protomaps/PMTiles,text/html; charset=utf-8,HEAD,,2026-11-18T01:37:57.388199+00:00
+GB-06C743E81BE9,ResInsight,github.com/OPM/ResInsight,reachable,200,https://github.com/OPM/ResInsight,text/html; charset=utf-8,HEAD,,2026-11-18T01:37:57.723369+00:00
+GB-070C7E49E9F8,Dynare,dynare.org,reachable,200,https://www.dynare.org/,text/html,HEAD,,2026-11-18T01:37:58.354490+00:00
+GB-07A0CEF34B16,GeoServer,geoserver.org,reachable,200,https://geoserver.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:37:58.420123+00:00
+GB-07B14EA149F6,Pyomo/JuMP,pyomo.org,reachable,200,https://www.pyomo.org/,text/html;charset=utf-8,HEAD,,2026-11-18T01:37:58.761727+00:00
+GB-088230EA3638,BTS/ASPM,transtats.bts.gov,reachable,200,https://transtats.bts.gov/,text/html,HEAD,,2026-11-18T01:37:59.154844+00:00
+GB-08DEBF47B37A,ONNX Runtime,github.com/microsoft/onnxruntime,not_found,404,https://github.com/microsoft/onnxruntime,text/html; charset=utf-8,HEAD,,2026-11-18T01:37:59.649392+00:00
+GB-09489DBD3CEC,Tax Justice/Financial Secrecy,financialsecrecyindex.com,reachable,200,https://fsi.taxjustice.net/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:00.328921+00:00
+GB-0958EED033D5,CShapes,cshapes.org,request_error,,,,,"SSLError: HTTPSConnectionPool(host='cshapes.org', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:38:00.890986+00:00
+GB-09827FCAF47D,GADM/Natural Earth/OSM 边界,gadm.org,reachable,200,https://gadm.org/,text/html,HEAD,,2026-11-18T01:38:01.074373+00:00
+GB-09AFC286A53B,Escher/COBRA 可视化,escher.github.io,reachable,200,https://escher.github.io/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:01.355674+00:00
+GB-0AAD379E6B2F,Oxigraph,github.com/oxigraph/oxigraph,reachable,200,https://github.com/oxigraph/oxigraph,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:01.943307+00:00
+GB-0AB324F80BD2,OSeMOSYS Global,github.com/OSeMOSYS,reachable,200,https://github.com/OSeMOSYS,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:02.267443+00:00
+GB-0B5264E7033A,InaSAFE,github.com/inasafe/inasafe,reachable,200,https://github.com/inasafe/inasafe,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:02.799068+00:00
+GB-0BF14190D4DF,DSSAT,dssat.net,reachable,200,https://dssat.net/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:02.988862+00:00
+GB-0C1A853B40DA,UNCTAD LSCI,unctadstat.unctad.org,reachable,200,https://unctadstat.unctad.org/EN/Index.html,text/html,GET(stream),,2026-11-18T01:38:03.242781+00:00
+GB-0D2DC7D38464,EM-DAT,emdat.be,reachable,200,https://www.emdat.be/,text/html,HEAD,,2026-11-18T01:38:03.646303+00:00
+GB-0D5CF164B0EE,OpenBB,openbb.co,reachable,200,https://openbb.co/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:04.112428+00:00
+GB-0DA896A9BFE4,人口空间化建模工具,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:38:04.996706+00:00
+GB-0DB168AD821A,Microsoft/Google 建筑足迹,github.com/microsoft/GlobalMLBuildingFootprints,reachable,200,https://github.com/microsoft/GlobalMLBuildingFootprints,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:04.997723+00:00
+GB-0DE2E9068890,Wikidata/DBpedia,wikidata.org,reachable,200,https://www.wikidata.org/wiki/Wikidata:Main_Page,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:05.199621+00:00
+GB-0DED3DB20CF0,COBRApy/SBML/BioModels,cobrapy.readthedocs.io,reachable,200,https://cobrapy.readthedocs.io/en/latest/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:05.765626+00:00
+GB-0EBD7EFE8830,OpenQuake,github.com/gem/oq-engine,reachable,200,https://github.com/gem/oq-engine,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:06.119448+00:00
+GB-0ECCE847AF5C,OpenStreetMap,openstreetmap.org,reachable,200,https://www.openstreetmap.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:06.434683+00:00
+GB-0EDE033EAF3D,DSPy,github.com/stanfordnlp/dspy,reachable,200,https://github.com/stanfordnlp/dspy,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:06.620248+00:00
+GB-0F41AEA02823,AMIS/Agmarknet,amistad.geo-glam.org,request_error,,,,,"SSLError: HTTPSConnectionPool(host='amistad.geo-glam.org', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:38:06.753124+00:00
+GB-0F6BBC637EC1,UN Comtrade API,comtrade.un.org,reachable,200,https://comtrade.un.org/,text/html,HEAD,,2026-11-18T01:38:07.054360+00:00
+GB-0FBE956E2731,PyPSA,pypsa.org,reachable,200,https://pypsa.org/,text/html,HEAD,,2026-11-18T01:38:07.605391+00:00
+GB-1053BFE34770,CalculiX/Code_Aster/FEniCS,calculix.de,reachable,200,https://calculix.de/,text/html,HEAD,,2026-11-18T01:38:07.989078+00:00
+GB-109321CCA4C1,Geoscience Australia Portal,portal.ga.gov.au,reachable,200,https://portal.ga.gov.au/,text/html,HEAD,,2026-11-18T01:38:08.015296+00:00
+GB-10EA5E94219B,Zarr,github.com/zarr-developers/zarr-python,reachable,200,https://github.com/zarr-developers/zarr-python,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:08.956128+00:00
+GB-11C91AACB4E4,rasterio/rioxarray,rasterio.readthedocs.io,reachable,200,https://rasterio.readthedocs.io/en/stable/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:09.645785+00:00
+GB-128B303913C4,QuantEcon.py/.jl,quantecon.org,reachable,200,https://quantecon.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:09.805426+00:00
+GB-13CD4E479115,OpenGeoSys,opengeosys.org,request_error,,,,,"SSLError: HTTPSConnectionPool(host='opengeosys.org', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLCertVerificationError(1, ""[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'opengeosys.org'. (_ssl.c:1006)"")))",2026-11-18T01:38:10.035284+00:00
+GB-1460393B5C8D,US Census USA Trade Online,census.gov/foreign-trade,reachable,200,https://www.census.gov/foreign-trade/index.html,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:10.207465+00:00
+GB-1580BDBBE663,软实力指标数据,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:38:10.483290+00:00
+GB-15A1BA0A3ADE,CLIMADA,github.com/CLIMADA-project/climada_python,reachable,200,https://github.com/CLIMADA-project/climada_python,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:10.483820+00:00
+GB-15A98BEC3FDA,HydroSHEDS,hydrosheds.org,reachable,200,https://www.hydrosheds.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:10.574032+00:00
+GB-1631BC834E6D,POPGRID,ciesin.columbia.edu,auth_required,403,https://ciesin.columbia.edu/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:38:10.696559+00:00
+GB-168DF4EDD189,Transkribus/eScriptorium,readcoop.eu,reachable,200,https://www.transkribus.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:11.446356+00:00
+GB-17C4E37F3201,DeepChem/DGL-LifeSci,deepchem.io,reachable,200,https://deepchem.io/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:11.902271+00:00
+GB-18DB1A3016E4,Gmsh/Salome,gmsh.info,reachable,200,https://gmsh.info/,text/html,HEAD,,2026-11-18T01:38:11.935819+00:00
+GB-18F9CD0E10ED,MODFLOW,github.com/MODFLOW-ORG,reachable,200,https://github.com/MODFLOW-ORG,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:12.724073+00:00
+GB-1976A5D77FE6,OpenContext/Arches 考古,opencontext.org,reachable,200,https://opencontext.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:12.904537+00:00
+GB-19970B033963,Cartopy,github.com/SciTools/cartopy,reachable,200,https://github.com/SciTools/cartopy,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:13.439695+00:00
+GB-19B7A2A21604,Global Solar/Wind Atlas,globalsolaratlas.info,reachable,200,https://globalsolaratlas.info/,text/html,HEAD,,2026-11-18T01:38:13.685181+00:00
+GB-19C28077BDF4,GDAL/rasterio,gdal.org,reachable,200,https://gdal.org/en/stable/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:13.827275+00:00
+GB-19C3DBAAF3BC,UCDP GED,ucdp.uu.se,reachable,200,https://ucdp.uu.se/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:14.351965+00:00
+GB-1A0045DD3192,Apache Kafka,github.com/apache/kafka,reachable,200,https://github.com/apache/kafka,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:14.695475+00:00
+GB-1A6774ADE3B7,Open Policy Agent,openpolicyagent.org,reachable,200,https://www.openpolicyagent.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:15.269770+00:00
+GB-1A812A0C4F49,ANUGA,github.com/anuga-community/anuga,not_found,404,https://github.com/anuga-community/anuga,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:15.493100+00:00
+GB-1B3ED1869578,GridLAB-D,github.com/gridlab-d/gridlab-d,reachable,200,https://github.com/gridlab-d/gridlab-d,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:15.591801+00:00
+GB-1C4D292744D2,FAO Food Price Index,fao.org/worldfoodsituation,reachable,200,https://www.fao.org/worldfoodsituation/en,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:16.167793+00:00
+GB-1D1DEB68DB8F,Dagster,github.com/dagster-io/dagster,reachable,200,https://github.com/dagster-io/dagster,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:16.337493+00:00
+GB-1D4BC4A9AB7B,GLEIF+OpenCorporates,gleif.org,reachable,200,https://www.gleif.org/en,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:16.757905+00:00
+GB-1D874EE9DB85,Hydrogen Tools/H2Tools,h2tools.org,auth_required,403,https://h2tools.org/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:38:17.103625+00:00
+GB-1DA5D72EBB82,Wikidata 外交关系,wikidata.org,reachable,200,https://www.wikidata.org/wiki/Wikidata:Main_Page,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:17.457963+00:00
+GB-1DBAC5F1276F,Apache Airflow,github.com/apache/airflow,reachable,200,https://github.com/apache/airflow,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:17.618090+00:00
+GB-1DED82C2ABB6,PlantCV/PlantVillage,plantcv.org,reachable,200,https://plantcv.org/,text/html;charset=utf-8,HEAD,,2026-11-18T01:38:18.390556+00:00
+GB-1E3AEFC6EF58,Haystack,github.com/deepset-ai/haystack,reachable,200,https://github.com/deepset-ai/haystack,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:18.549679+00:00
+GB-1E572B9E44D2,eScriptorium/Kraken,escriptorium.eu,reachable,200,https://escriptorium.eu/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:19.204077+00:00
+GB-1ED53F7863FB,OpenEMR/HospitalRun,open-emr.org,reachable,200,https://www.open-emr.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:19.508529+00:00
+GB-1FB3C36E890D,Grafana+Prometheus,prometheus.io,reachable,200,https://prometheus.io/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:19.578932+00:00
+GB-20859E71B54C,QuantLib/ 商品模型,quantlib.org,reachable,200,https://www.quantlib.org,text/html; charset=utf-8,GET(stream),,2026-11-18T01:38:20.231148+00:00
+GB-20EFD89CE174,AIS 船舶跟踪,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:38:20.527768+00:00
+GB-2217098CE82A,Global Fishing Watch,globalfishingwatch.org,reachable,200,https://globalfishingwatch.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:20.528778+00:00
+GB-2247528ACB51,Hazmapper,github.com/TACC-Cloud/hazmapper,reachable,200,https://github.com/TACC-Cloud/hazmapper,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:20.903162+00:00
+GB-2283A2D4B766,UniProt/BRENDA/EnzymeML,brenda-enzymes.org,reachable,200,https://brenda-enzymes.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:21.104326+00:00
+GB-22A031EA2023,PX4/ArduPilot,px4.io,reachable,200,https://px4.io/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:21.440071+00:00
+GB-22C33E4F3536,ADS-B+AIS 融合监测,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:38:22.070543+00:00
+GB-2358DDBC8D35,Twenty/EspoCRM,twenty.com,reachable,200,https://twenty.com/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:22.072462+00:00
+GB-23AC5ABF04D8,Apache PLC4X,plc4x.apache.org,reachable,200,https://plc4x.apache.org/,text/html,HEAD,,2026-11-18T01:38:22.568099+00:00
+GB-2450B4239D2D,GeoNames,geonames.org,reachable,200,http://www.geonames.org/,text/html;charset=UTF-8,HEAD,,2026-11-18T01:38:22.773888+00:00
+GB-24AE380E084C,Zipline-reloaded,github.com/stefan-jansen/zipline-reloaded,reachable,200,https://github.com/stefan-jansen/zipline-reloaded,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:22.961725+00:00
+GB-24DDEFFD1A53,SAGA GIS,saga-gis.sourceforge.io,reachable,200,https://saga-gis.sourceforge.io/,text/html,HEAD,,2026-11-18T01:38:23.076539+00:00
+GB-2586C663A054,ICEWS 政治不稳定事件数据,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:38:23.780528+00:00
+GB-26C8C4403DC0,Mesa/NetLogo/OpenSim,mesa.readthedocs.io,reachable,200,https://mesa.readthedocs.io/latest/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:23.782062+00:00
+GB-26FA14382397,QuantConnect LEAN,github.com/QuantConnect/Lean,reachable,200,https://github.com/QuantConnect/Lean,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:23.870074+00:00
+GB-2827D4573064,HRSL,dataforgood.facebook.com,reachable,200,https://ai.meta.com/ai-for-good/,"text/html; charset=""utf-8""",HEAD,,2026-11-18T01:38:24.107414+00:00
+GB-28304FEB36B6,pyMETRIC/SSEBop,github.com/etools/pyMETRIC,not_found,404,https://github.com/etools/pyMETRIC,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:24.666834+00:00
+GB-285B2AEB5D72,Copernicus CDS/cdsapi,cds.climate.copernicus.eu,reachable,200,https://cds.climate.copernicus.eu/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:24.690987+00:00
+GB-287B258DCA66,GROMACS/OpenMM/LAMMPS,gromacs.org,request_error,,,,,"SSLError: HTTPSConnectionPool(host='gromacs.org', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:38:24.771133+00:00
+GB-293ADF9705FF,CUAHSI HIS/HydroShare,hydroshare.org,reachable,200,https://hydroshare.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:25.406555+00:00
+GB-296A7C914933,RiskScape,github.com/GNS-Science/riskscape,reachable,200,https://github.com/GNS-Science/riskscape,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:25.675461+00:00
+GB-2A809CC5FDCC,SRTM/Copernicus DEM/ALOS,esa.int,reachable,200,https://www.esa.int/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:26.044202+00:00
+GB-2AF0EB4E1B38,GEOGLAM/AMIS,amistad.geo-glam.org,request_error,,,,,"SSLError: HTTPSConnectionPool(host='amistad.geo-glam.org', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:38:26.735350+00:00
+GB-2B325BAB5E72,ADS-B Exchange,adsbexchange.com,reachable,200,https://adsbexchange.com/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:27.491440+00:00
+GB-2BBC18290A6F,ICAO CORSIA 数据,icao.int,reachable,200,https://www.icao.int/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:27.565787+00:00
+GB-2BE1D32CA57A,Global Fishing Watch,globalfishingwatch.org,reachable,200,https://globalfishingwatch.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:28.118852+00:00
+GB-2C3D473F03BE,CRAFT,dssat.net/craft,reachable,200,https://dssat.net/2919/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:28.706598+00:00
+GB-2C7AAFCEFDBF,GraphHopper,graphhopper.com,reachable,200,https://www.graphhopper.com/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:28.745716+00:00
+GB-2C9FFA841423,SHFE/DCE/CZCE 数据,akshare.io,request_error,,,,,"SSLError: HTTPSConnectionPool(host='akshare.io', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:38:29.631815+00:00
+GB-2CE9CD7EC312,OpenLayers,github.com/openlayers/openlayers,reachable,200,https://github.com/openlayers/openlayers,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:29.990115+00:00
+GB-2CFF96D8DE53,DeepSpeed,github.com/deepspeedai/DeepSpeed,reachable,200,https://github.com/deepspeedai/DeepSpeed,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:30.162339+00:00
+GB-2D3BE2C4CE62,Liveuamap/ACLED,acleddata.com,reachable,200,https://acleddata.com/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:30.893331+00:00
+GB-2D9FB77A0F24,WRF-Solar,github.com/NCAR/WRF-Solar,not_found,404,https://github.com/NCAR/WRF-Solar,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:31.031245+00:00
+GB-2ED0D15DD1C7,pandas-ta/TA-Lib,github.com/twopirllc/pandas-ta,not_found,404,https://github.com/twopirllc/pandas-ta,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:31.454421+00:00
+GB-2FB45130B05E,Airbyte/dbt,airbyte.com,reachable,200,https://airbyte.com/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:31.595080+00:00
+GB-2FCBC2925B01,Copernicus Marine,marine.copernicus.eu,reachable,200,https://marine.copernicus.eu/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:31.721535+00:00
+GB-2FD378DDE9D6,GRIDA 全球尾矿库数据库,grida.no,reachable,200,https://grida.no/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:32.094435+00:00
+GB-308F5C711AF9,Hummingbot,github.com/hummingbot/hummingbot,reachable,200,https://github.com/hummingbot/hummingbot,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:32.200980+00:00
+GB-30F5A60E250A,GS1 EPCIS/OpenSC,gs1.org,auth_required,403,https://www.gs1.org/,text/html,GET(stream),,2026-11-18T01:38:32.729527+00:00
+GB-315E058CDFD8,SAP 替代： ERPNext MRP,erpnext.com,reachable,200,https://frappe.io/erpnext,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:32.937531+00:00
+GB-31EC12AA3751,EUR-Lex/Cellar API,eur-lex.europa.eu,reachable,200,https://eur-lex.europa.eu/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:33.129914+00:00
+GB-32361CB17592,Opentrons API/PyLabRobot/SiLA2,opentrons.com,reachable,200,https://opentrons.com/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:33.869699+00:00
+GB-335DDD551E7E,Martin,github.com/maplibre/martin,reachable,200,https://github.com/maplibre/martin,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:34.177725+00:00
+GB-33AB4B6D3601,FRED API,fred.stlouisfed.org,request_error,,,,,"ReadTimeout: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=12)",2026-11-18T01:38:34.389443+00:00
+GB-349C1782253D,Keycloak/Ory,keycloak.org,reachable,200,https://www.keycloak.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:34.956352+00:00
+GB-34E5D2BF17F8,MetPy,github.com/Unidata/MetPy,reachable,200,https://github.com/Unidata/MetPy,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:35.145328+00:00
+GB-351EF17CED62,SHACL/SPARQL 校验,w3.org/TR/shacl,reachable,200,https://www.w3.org/TR/shacl/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:35.985906+00:00
+GB-354B4DF746C9,dbt,github.com/dbt-labs/dbt-core,reachable,200,https://github.com/dbt-labs/dbt,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:36.083730+00:00
+GB-3561479A3132,HydroMT,github.com/Deltares/hydromt,reachable,200,https://github.com/Deltares/hydromt,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:36.509567+00:00
+GB-35C02044CF5D,WorldPop,worldpop.org,reachable,200,https://www.worldpop.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:36.947589+00:00
+GB-35C3D9029F0B,NSIDC 海冰指数,nsidc.org,reachable,200,https://nsidc.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:37.264904+00:00
+GB-36E863EBA0F8,Model Context Protocol,modelcontextprotocol.io,reachable,200,https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:37.485586+00:00
+GB-376637F9A84C,TileDB,tiledb.com,reachable,200,https://www.tile.ai/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:38.368184+00:00
+GB-37F4FF2A2DA5,Manifesto Project,manifesto-project.wzb.eu,reachable,200,https://manifesto-project.wzb.eu/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:38.455631+00:00
+GB-387A6B2F8154,Iris,github.com/SciTools/iris,reachable,200,https://github.com/SciTools/iris,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:39.771643+00:00
+GB-387ED244E711,Open Foris,openforis.org,reachable,200,https://www.openforis.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:39.891493+00:00
+GB-38873F1C3D19,CESM/E3SM,github.com/ESMCI/cime,reachable,200,https://github.com/ESMCI/cime,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:40.800912+00:00
+GB-38E77D62E575,MESSAGEix,github.com/iiasa/message_ix,reachable,200,https://github.com/iiasa/message_ix,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:41.420373+00:00
+GB-3966336ACB7A,Pleiades/Pelagios/Recogito,pelagios.net,reachable,200,https://www.pelagios.net/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:41.697967+00:00
+GB-39765C8F653C,WRI Aqueduct,aqueduct.wri.org,reachable,200,https://www.wri.org/aqueduct/tools,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:42.398986+00:00
+GB-39A5F2086C13,GIIGNL/ICIS LNG 数据,giignl.org,reachable,200,https://www.giignl.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:42.861018+00:00
+GB-39D1C8C44044,PROJ,proj.org,reachable,200,https://proj.org/en/stable/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:43.905397+00:00
+GB-3A930C0B09D5,ChEMBL/PubChem/Open Targets,ebi.ac.uk/chembl,reachable,200,https://www.ebi.ac.uk/chembl/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:44.191084+00:00
+GB-3B5FCF2F9CC9,Sentinel-1 SAR,copernicus.eu,reachable,200,https://www.copernicus.eu/en,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:45.539152+00:00
+GB-3BBAC7CFD071,Microsoft GraphRAG,github.com/microsoft/graphrag,reachable,200,https://github.com/microsoft/graphrag,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:45.935936+00:00
+GB-3C8247C21E52,ENTSO-E Transparency,transparency.entsoe.eu,reachable,200,https://transparency.entsoe.eu/,text/html,HEAD,,2026-11-18T01:38:46.747065+00:00
+GB-3CD6AE75965B,Petro-SIM 替代： OpenModelica 流体库,openmodelica.org,reachable,200,https://openmodelica.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:46.879574+00:00
+GB-3CED42AD7BFA,Europeana Newspapers/ANNO,europeana.eu,auth_required,403,https://www.europeana.eu/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:38:47.496519+00:00
+GB-3E09810EAB3B,paperless-ngx/Stirling-PDF,github.com/paperless-ngx/paperless-ngx,reachable,200,https://github.com/paperless-ngx/paperless-ngx,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:47.824093+00:00
+GB-3E53B9AB71A3,OpenFisca,openfisca.org,reachable,200,https://openfisca.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:47.957903+00:00
+GB-3E8515BEA443,WIOD/OECD ICIO,oecd.org,auth_required,403,https://oecd.org/,text/html; charset=utf-8,GET(stream),,2026-11-18T01:38:48.664975+00:00
+GB-3ECF7466EADF,Maddison/CLIO-INFRA,rug.nl/ggdc,reachable,200,https://www.rug.nl/ggdc/,text/html;charset=UTF-8,HEAD,,2026-11-18T01:38:48.740553+00:00
+GB-3EE7E4D9F44F,OSRM,project-osrm.org,reachable,200,https://project-osrm.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:49.279718+00:00
+GB-3F1A1737800C,Sigma/YARA/Suricata,sigmahq.io,reachable,200,https://sigmahq.io/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:49.365446+00:00
+GB-3F673F37B2C0,HydroATLAS,hydrosheds.org,reachable,200,https://www.hydrosheds.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:49.938910+00:00
+GB-3F8E6FD0DBFD,ROMS/MITgcm/FVCOM,myroms.org,auth_required,403,https://myroms.org/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:38:49.986601+00:00
+GB-3FDA6C592710,AlphaFold2/OpenFold/ColabFold,github.com/google-deepmind/alphafold,reachable,200,https://github.com/google-deepmind/alphafold,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:50.922788+00:00
+GB-3FF5E69AF7E3,SecureDNA/ 合成筛查工具,securedna.org,reachable,200,https://securedna.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:51.029675+00:00
+GB-401E19D94447,EIU/Freedom House 数据,freedomhouse.org,reachable,200,https://freedomhouse.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:51.545226+00:00
+GB-405CAB59FB85,GeoClaw/Clawpack,github.com/clawpack/geoclaw,reachable,200,https://github.com/clawpack/geoclaw,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:51.823521+00:00
+GB-417769377510,TensorRT-LLM,github.com/NVIDIA/TensorRT-LLM,reachable,200,https://github.com/NVIDIA/TensorRT-LLM,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:51.861766+00:00
+GB-41E74AF7B8A6,PyPSA-Eur 气体网络,pypsa.org,reachable,200,https://pypsa.org/,text/html,HEAD,,2026-11-18T01:38:51.939880+00:00
+GB-42222AB5910B,NASA FIRMS/Sentinel-5P,firms.modaps.eosdis.nasa.gov,reachable,200,https://firms.modaps.eosdis.nasa.gov/,text/html,HEAD,,2026-11-18T01:38:52.408011+00:00
+GB-427239D37807,REMIND/MAgPIE,github.com/remindmodel/remind,reachable,200,https://github.com/remindmodel/remind,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:52.830886+00:00
+GB-441C4D78BB20,EIA/IEA/OPEC 数据,eia.gov,server_error,503,https://www.eia.gov:443/,text/html,HEAD,,2026-11-18T01:38:52.875186+00:00
+GB-444F97165700,CAMEO 冲突编码,github.com/openeventdata,reachable,200,https://github.com/openeventdata,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:53.442664+00:00
+GB-45E5EDC93077,ACLED,acleddata.com,reachable,200,https://acleddata.com/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:53.914920+00:00
+GB-46230515133E,deck.gl,github.com/visgl/deck.gl,reachable,200,https://github.com/visgl/deck.gl,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:54.317771+00:00
+GB-4624E11D056A,Comparative Agendas Project,comparativeagendas.net,reachable,200,https://comparativeagendas.net/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:54.331146+00:00
+GB-466FF3B2FA82,PX4/ArduPilot/MAVLink,px4.io,reachable,200,https://px4.io/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:54.702809+00:00
+GB-476F00F241AC,Open Porous Media,opm-project.org,reachable,200,https://opm-project.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:54.896563+00:00
+GB-4784B8FEE1C9,Ollama,github.com/ollama/ollama,reachable,200,https://github.com/ollama/ollama,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:55.072637+00:00
+GB-4806B15A1A80,OpenSees,opensees.berkeley.edu,reachable,200,https://opensees.berkeley.edu/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:55.367079+00:00
+GB-481A9269E9FB,Nautilus Trader,github.com/nautechsystems/nautilus_trader,reachable,200,https://github.com/nautechsystems/nautilus_trader,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:55.423381+00:00
+GB-483DE3DF63FE,Recogito/Voyant Tools,recogito.pelagios.org,request_error,,,,,"ReadTimeout: HTTPSConnectionPool(host='recogito.pelagios.org', port=443): Read timed out. (read timeout=12)",2026-11-18T01:38:56.067585+00:00
+GB-4851ECAF2379,NebulaGraph,github.com/vesoft-inc/nebula,reachable,200,https://github.com/vesoft-inc/nebula,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:56.442354+00:00
+GB-488F7996BFB3,Orfeo ToolBox,github.com/orfeotoolbox/OTB,reachable,200,https://github.com/orfeotoolbox/OTB,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:57.173465+00:00
+GB-48C97ADECE88,Google Earth Engine,earthengine.google.com,reachable,200,https://earthengine.google.com/,text/html,HEAD,,2026-11-18T01:38:57.311905+00:00
+GB-4978A694D4B2,HiGHS/SCIP/CBC,highs.dev,reachable,200,https://highs.dev/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:57.325752+00:00
+GB-499052A2C19D,pydna/Biopython,github.com/BjornFJohansson/pydna,reachable,200,https://github.com/pydna-group/pydna,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:57.750896+00:00
+GB-49B713E2923D,APSIM/APSIM Next Gen,apsim.info,request_error,,,,,"SSLError: HTTPSConnectionPool(host='apsim.info', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:38:57.797055+00:00
+GB-49BCF03C9CE2,Our World in Data 治理数据,ourworldindata.org,reachable,200,https://ourworldindata.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:58.021357+00:00
+GB-4AD75681E6B3,JODI Gas,jodidata.org,reachable,200,https://www.jodidata.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:38:58.493920+00:00
+GB-4B476A58B27D,GHSL,ghsl.jrc.ec.europa.eu,reachable,200,https://human-settlement.emergency.copernicus.eu/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:38:58.981485+00:00
+GB-4C2523D21795,LexGLUE/LegalBench/CUAD,github.com/coastalcph/lex-glue,reachable,200,https://github.com/coastalcph/lex-glue,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:01.036776+00:00
+GB-4C29486DA4E7,UniProt/PDB/AlphaFold DB,uniprot.org,reachable,200,https://www.uniprot.org/,text/html,HEAD,,2026-11-18T01:39:01.315829+00:00
+GB-4CC242C5F29B,OSeMOSYS,osemosys.org,reachable,200,https://osemosys.github.io/,text/html; charset=utf-8,GET(stream),,2026-11-18T01:39:01.513327+00:00
+GB-4D06FDD93D9A,CesiumJS,github.com/CesiumGS/cesium,reachable,200,https://github.com/CesiumGS/cesium,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:02.004539+00:00
+GB-4D3A88CBC95D,Atlite,github.com/PyPSA/atlite,reachable,200,https://github.com/PyPSA/atlite,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:02.811781+00:00
+GB-4D635FA8026A,GSTools/SGeMS,github.com/GeoStat-Framework/GSTools,reachable,200,https://github.com/GeoStat-Framework/GSTools,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:03.734584+00:00
+GB-4DAEC901D0CD,Graphiti,github.com/getzep/graphiti,reachable,200,https://github.com/getzep/graphiti,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:03.894608+00:00
+GB-4E708942DD97,Sen2Agri/Sen4CAP,github.com/Sen2Agri,reachable,200,https://github.com/Sen2Agri,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:04.271949+00:00
+GB-4E8F798B9E58,DiploFoundation/ 数字外交工具,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:39:04.640892+00:00
+GB-4FEBD9AE687A,WaPOR,fao.org/land-water/databases-and-software/wapor,not_found,404,https://www.fao.org/land-water/databases-and-software/wapor,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:04.641903+00:00
+GB-508BC49646F3,ReEDS,github.com/NREL/ReEDS-2.0,reachable,200,https://github.com/NatLabRockies/ReEDS-2.0,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:05.084054+00:00
+GB-5135994EE8F1,CAMEL,github.com/camel-ai/camel,reachable,200,https://github.com/camel-ai/camel,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:05.099612+00:00
+GB-51B08788DE38,WCO HS 编码体系,wcoomd.org,reachable,200,https://www.wcoomd.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:06.151367+00:00
+GB-51B1C105BBE1,GDAL/OGR,gdal.org,reachable,200,https://gdal.org/en/stable/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:06.164352+00:00
+GB-51B90CB3B297,Freqtrade,github.com/freqtrade/freqtrade,reachable,200,https://github.com/freqtrade/freqtrade,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:06.560045+00:00
+GB-51EA25455E5D,DWSIM,dwsim.org,reachable,200,https://dwsim.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:06.692792+00:00
+GB-52399057034A,Nowcasting 工具集,github.com/OECD,reachable,200,https://github.com/OECD,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:07.366534+00:00
+GB-52A00C1330CD,GIAM,ipcinfo.org,request_error,,,,,"SSLError: HTTPSConnectionPool(host='ipcinfo.org', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLError(1, '[SSL: SSLV3_ALERT_HANDSHAKE_FAILURE] ssl/tls alert handshake failure (_ssl.c:1006)')))",2026-11-18T01:39:08.187319+00:00
+GB-53399275E9E3,torchgeo,github.com/microsoft/torchgeo,reachable,200,https://github.com/torchgeo/torchgeo,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:08.278804+00:00
+GB-53EB68EDED7E,PELT/ 政治文本工具,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:39:08.676523+00:00
+GB-54039062A19E,IEA Gas Market Report 数据,iea.org,reachable,200,https://www.iea.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:08.679148+00:00
+GB-540F762DB3CD,PDAL,pdal.io,reachable,200,https://pdal.org/en/2.10.2/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:09.695260+00:00
+GB-5435D4D7FE1E,Twenty/EspoCRM/SuiteCRM,twenty.com,reachable,200,https://twenty.com/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:09.856559+00:00
+GB-55B707834D01,ParlGov,parlgov.org,reachable,200,https://parlgov.org/,text/html,HEAD,,2026-11-18T01:39:10.386852+00:00
+GB-55EA5C140F7E,Blawx/docassemble,blawx.com,reachable,200,https://www.thetreemassage.com/about,text/html,HEAD,,2026-11-18T01:39:10.864435+00:00
+GB-55F6B621D582,Maritime/PortWatch,imf.org/portwatch,auth_required,403,https://imf.org/portwatch,text/html,GET(stream),,2026-11-18T01:39:11.127848+00:00
+GB-56C2983D2B6F,PUDL,catalyst.coop/pudl,reachable,200,https://catalyst.coop/pudl/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:11.296589+00:00
+GB-56E8D81A697C,dump1090/readsb/tar1090,github.com/wiedehopf/readsb,reachable,200,https://github.com/wiedehopf/readsb,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:11.546346+00:00
+GB-5717CBD3A4F1,Qwen 系列,github.com/QwenLM,reachable,200,https://github.com/QwenLM,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:11.971842+00:00
+GB-57EBE8AF410E,MapYourGrid/OSM Power,openstreetmap.org,reachable,200,https://www.openstreetmap.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:12.526079+00:00
+GB-580A5071876E,OpenSC,github.com/opentsc,reachable,200,https://github.com/opentsc,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:12.845254+00:00
+GB-592BF4081388,EMODnet,emodnet.ec.europa.eu,reachable,200,https://emodnet.ec.europa.eu/en,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:13.224586+00:00
+GB-59CD6528ACF9,ROS 2,ros.org,reachable,200,https://www.ros.org/,text/html,HEAD,,2026-11-18T01:39:13.370599+00:00
+GB-5A32BF287657,Argo/ODV,argo.jcommops.org,request_error,,,,,"SSLError: HTTPSConnectionPool(host='argo.jcommops.org', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:39:13.649872+00:00
+GB-5B3AA1386AE8,DPLA,dp.la,auth_required,403,https://dp.la/,text/html,GET(stream),,2026-11-18T01:39:13.876351+00:00
+GB-5C4C9ACB6140,OpenSees,opensees.berkeley.edu,reachable,200,https://opensees.berkeley.edu/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:14.247581+00:00
+GB-5C7CA35096EE,UN Digital Library/UN 投票数据,digitallibrary.un.org,reachable,202,https://digitallibrary.un.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:15.204214+00:00
+GB-5D322056491F,QuantLib,quantlib.org,reachable,200,https://www.quantlib.org,text/html; charset=utf-8,GET(stream),,2026-11-18T01:39:15.345088+00:00
+GB-5D4AA16C6E60,The Met/Rijksmuseum API,metmuseum.org,rate_limited,429,https://metmuseum.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:15.768066+00:00
+GB-5D85F434B0B7,Odoo Accounting/ERPNext,odoo.com,request_error,,,,,"ReadTimeout: HTTPSConnectionPool(host='odoo.com', port=443): Read timed out. (read timeout=12)",2026-11-18T01:39:16.152639+00:00
+GB-5D99394546FE,AMLSim/ 图欺诈检测,github.com/IBM/AMLSim,reachable,200,https://github.com/IBM/AMLSim,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:17.012837+00:00
+GB-5D9A03F8511C,Laws.Africa/Indigo,laws.africa,reachable,200,https://laws.africa/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:17.428363+00:00
+GB-5DC5C6FD343D,Moodle/Open edX,moodle.org,auth_required,403,https://moodle.org/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:39:17.617728+00:00
+GB-5E2B0657D97E,PostGIS,postgis.net,reachable,200,https://postgis.net/,text/html,HEAD,,2026-11-18T01:39:18.088067+00:00
+GB-5E2EE7D45B9D,eyecite/juriscraper/LexNLP,github.com/freelawproject/eyecite,reachable,200,https://github.com/freelawproject/eyecite,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:18.162441+00:00
+GB-5EBD820BDD1A,Apache Jena,jena.apache.org,reachable,200,https://jena.apache.org/,text/html,HEAD,,2026-11-18T01:39:18.310864+00:00
+GB-5EFE8A74A56E,SIPRI Databases,sipri.org,reachable,200,https://www.sipri.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:18.771621+00:00
+GB-5F05CA0E91C8,OpenFlights/OurAirports,openflights.org,reachable,200,https://openflights.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:19.253165+00:00
+GB-5F6692986B5E,Cloud-Optimized GeoTIFF,cogeo.org,reachable,200,https://cogeo.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:19.526594+00:00
+GB-5FDE373A9809,quanteda/ConvoKit,quanteda.io,reachable,200,https://quanteda.io/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:20.202934+00:00
+GB-6016D2E819AB,windpowerlib,github.com/wind-python/windpowerlib,reachable,200,https://github.com/wind-python/windpowerlib,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:20.254291+00:00
+GB-601E6FC7C674,RDKit/Open Babel,rdkit.org,reachable,200,https://rdkit.org/,text/html,HEAD,,2026-11-18T01:39:20.945162+00:00
+GB-616BF1FA556C,GCAM,github.com/JGCRI/gcam-core,reachable,200,https://github.com/JGCRI/gcam-core,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:21.287266+00:00
+GB-62B216604E5E,pvlib,pvlib-python.readthedocs.io,reachable,200,https://pvlib-python.readthedocs.io/en/stable/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:21.889301+00:00
+GB-62F607369BE4,arch/statsmodels,github.com/bashtage/arch,reachable,200,https://github.com/bashtage/arch,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:22.146529+00:00
+GB-63244058E44F,NASA FIRMS,firms.modaps.eosdis.nasa.gov,reachable,200,https://firms.modaps.eosdis.nasa.gov/,text/html,HEAD,,2026-11-18T01:39:22.722287+00:00
+GB-63B2F5DF9702,Grafana,github.com/grafana/grafana,reachable,200,https://github.com/grafana/grafana,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:23.007186+00:00
+GB-64057DBB0C54,GSTools/GeoStats.jl,github.com/GeoStat-Framework/GSTools,reachable,200,https://github.com/GeoStat-Framework/GSTools,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:23.074353+00:00
+GB-643F0BD58228,Cal.com/Easy!Appointments,cal.com,reachable,200,https://cal.com/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:23.525387+00:00
+GB-64BF449DEAC4,Open Porous Media （ OPM Flow ）,opm-project.org,reachable,200,https://opm-project.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:23.767687+00:00
+GB-65B8B2846EC5,OpenDSS,github.com/epri-dev/OpenDSS,not_found,404,https://github.com/epri-dev/OpenDSS,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:23.958196+00:00
+GB-668F5A3D41C5,AutoDock Vina/Gnina,vina.scripps.edu,reachable,200,https://vina.scripps.edu/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:24.001973+00:00
+GB-66B2C61C1932,Delft3D/TELEMAC,oss.deltares.nl,request_error,,,,,"SSLError: HTTPSConnectionPool(host='oss.deltares.nl', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:39:24.647481+00:00
+GB-670EE7DF251A,Tushare/AkShare/BaoStock,github.com/akfamily/akshare,reachable,200,https://github.com/akfamily/akshare,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:24.821305+00:00
+GB-6750285A8C02,IPC/Cadre Harmonisé,ipcinfo.org,request_error,,,,,"SSLError: HTTPSConnectionPool(host='ipcinfo.org', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLError(1, '[SSL: SSLV3_ALERT_HANDSHAKE_FAILURE] ssl/tls alert handshake failure (_ssl.c:1006)')))",2026-11-18T01:39:25.795465+00:00
+GB-678C72E54EB1,QuickFIX,quickfixengine.org,reachable,200,https://quickfixengine.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:25.806733+00:00
+GB-684E7AAE4CCE,OpenModelica/Modelica 库,openmodelica.org,reachable,200,https://openmodelica.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:26.168655+00:00
+GB-68A9A5B3B158,Riskfolio-Lib,github.com/dcajasn/Riskfolio-Lib,reachable,200,https://github.com/dcajasn/Riskfolio-Lib,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:26.605525+00:00
+GB-68F2A98231E1,USGS Mineral Commodity Summaries,usgs.gov,request_error,,,,,"SSLError: HTTPSConnectionPool(host='usgs.gov', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:39:26.924793+00:00
+GB-69007C49CC40,lasio/welly/Petropy,github.com/kinverarity1/lasio,reachable,200,https://github.com/kinverarity1/lasio,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:27.414769+00:00
+GB-6908501101EA,IPCC AR6 Atlas/Scenario Explorer,interactive-atlas.ipcc.ch,auth_required,403,https://interactive-atlas.ipcc.ch/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:39:28.342594+00:00
+GB-69F8632CF7DC,Global Energy Monitor,globalenergymonitor.org,reachable,200,https://globalenergymonitor.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:28.757445+00:00
+GB-69FDB08FC60F,Odoo POS/Openbravo,odoo.com,request_error,,,,,"ReadTimeout: HTTPSConnectionPool(host='odoo.com', port=443): Read timed out. (read timeout=12)",2026-11-18T01:39:29.132575+00:00
+GB-6A1A9675CFBA,xarray,github.com/pydata/xarray,reachable,200,https://github.com/pydata/xarray,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:29.202574+00:00
+GB-6A564D65CCEB,WFP Logistics Cluster/HDX,logcluster.org,reachable,200,https://logcluster.org/en,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:29.322204+00:00
+GB-6A5CCD15DE45,DBnomics/FRED,db.nomics.world,reachable,200,https://db.nomics.world/,text/html,HEAD,,2026-11-18T01:39:30.151847+00:00
+GB-6A815D4A32F1,Apache Sedona,sedona.apache.org,reachable,200,https://sedona.apache.org/,text/html,HEAD,,2026-11-18T01:39:30.194061+00:00
+GB-6AA229320C24,MinIO,github.com/minio/minio,reachable,200,https://github.com/minio/minio,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:30.863399+00:00
+GB-6AC3ABCDA29F,CARLA/Apollo,carla.org,reachable,200,https://carla.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:30.932193+00:00
+GB-6B3B473B5C71,pgvector,github.com/pgvector/pgvector,reachable,200,https://github.com/pgvector/pgvector,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:31.194549+00:00
+GB-6BCA07AFA5FB,nf-core 流程库,nf-co.re,reachable,200,https://nf-co.re/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:31.696424+00:00
+GB-6BD3637729FD,WaterML/SensorThings,ogc.org,reachable,200,https://www.ogc.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:31.725744+00:00
+GB-6C2C4CE40D9E,Kontur Population,data.humdata.org,reachable,202,https://data.humdata.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:32.142450+00:00
+GB-6CEBF4E8A208,LlamaIndex,github.com/run-llama/llama_index,reachable,200,https://github.com/run-llama/llama_index,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:32.318324+00:00
+GB-6D93BEE1858B,farmOS,farmos.org,reachable,200,https://farmos.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:33.182546+00:00
+GB-6ECAF103FB04,AgERA5,cds.climate.copernicus.eu,reachable,200,https://cds.climate.copernicus.eu/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:33.353833+00:00
+GB-6EDE58B77FB4,Global Trade Alert,globaltradealert.org,reachable,200,https://globaltradealert.org/,text/html;charset=utf-8,HEAD,,2026-11-18T01:39:34.328330+00:00
+GB-6F1DB02F217A,Alphalens/pyfolio,github.com/quantopian/alphalens,reachable,200,https://github.com/quantopian/alphalens,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:34.341847+00:00
+GB-6F45C9430E83,GDELT Project,gdeltproject.org,reachable,200,https://gdeltproject.org/,text/html,HEAD,,2026-11-18T01:39:34.854890+00:00
+GB-6F83DBE473CD,BlenderGIS,github.com/domlysz/BlenderGIS,reachable,200,https://github.com/domlysz/BlenderGIS,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:35.295412+00:00
+GB-70303C2483C8,UN Data/UNCTADstat,data.un.org,reachable,200,https://data.un.org/,text/html,HEAD,,2026-11-18T01:39:35.417168+00:00
+GB-70580A66E0D6,Kepler.gl,github.com/keplergl/kepler.gl,reachable,200,https://github.com/keplergl/kepler.gl,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:35.809225+00:00
+GB-714BC3F05B57,PyMC/Stan/ArviZ,pymc.io,request_error,,,,,"ReadTimeout: HTTPSConnectionPool(host='pymc.io', port=443): Read timed out. (read timeout=12)",2026-11-18T01:39:36.199148+00:00
+GB-7198A9303A8B,Eurostat Comext,ec.europa.eu/eurostat,reachable,200,https://ec.europa.eu/eurostat,text/html;charset=UTF-8,HEAD,,2026-11-18T01:39:36.697010+00:00
+GB-719ACA6F44D2,eLabFTW/openBIS/Chemotion,elabftw.net,reachable,200,https://www.elabftw.net/,text/html,HEAD,,2026-11-18T01:39:36.763436+00:00
+GB-71A56633B5F1,Catala,catala-lang.org,reachable,200,https://catala-lang.org/,text/html,HEAD,,2026-11-18T01:39:37.846529+00:00
+GB-71B0118C445F,CIDOC CRM/ 关联数据,cidoc-crm.org,reachable,200,https://cidoc-crm.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:39.536126+00:00
+GB-71CC7501D32E,ESMFold/ProteinMPNN/RFdiffusion,github.com/facebookresearch/esm,reachable,200,https://github.com/facebookresearch/esm,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:40.019400+00:00
+GB-71EAC08F4459,Skylight/Oceana,oceana.org,reachable,200,https://oceana.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:40.843761+00:00
+GB-7212080EEA5B,GDELT 外交事件,gdeltproject.org,reachable,200,https://gdeltproject.org/,text/html,HEAD,,2026-11-18T01:39:41.079998+00:00
+GB-73DACDA4B5D4,GLEIF+OpenCorporates,gleif.org,reachable,200,https://www.gleif.org/en,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:41.275985+00:00
+GB-73DC9876E647,Chroma,github.com/chroma-core/chroma,reachable,200,https://github.com/chroma-core/chroma,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:41.877409+00:00
+GB-74B97EE69951,Historicalstatistics.org,historicalstatistics.org,reachable,200,https://historicalstatistics.org/,text/html,HEAD,,2026-11-18T01:39:41.879650+00:00
+GB-74E549069753,wellpathpy,github.com/Zabamund/wellpathpy,reachable,200,https://github.com/Zabamund/wellpathpy,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:42.809703+00:00
+GB-74F8DB12E7DC,Traccar,traccar.org,reachable,200,https://www.traccar.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:43.684681+00:00
+GB-75739CF25525,Correlates of War,correlatesofwar.org,reachable,200,https://correlatesofwar.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:43.760776+00:00
+GB-765EED883BD1,OpenFOAM/SU2,openfoam.org,reachable,200,https://openfoam.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:44.001245+00:00
+GB-76F720816AB5,GnuCash,gnucash.org,reachable,200,https://gnucash.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:45.286285+00:00
+GB-774E7621F2AF,OpenAI Agents SDK,github.com/openai/openai-agents-python,reachable,200,https://github.com/openai/openai-agents-python,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:45.675532+00:00
+GB-77590EF5B7C1,yente （ OpenSanctions API ）,github.com/opensanctions/yente,reachable,200,https://github.com/opensanctions/yente,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:46.424968+00:00
+GB-779584B4CEB7,Open Source Risk Engine,github.com/OpenSourceRisk/Engine,reachable,200,https://github.com/OpenSourceRisk/Engine,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:47.300162+00:00
+GB-788BD4E2554F,Meltano,github.com/meltano/meltano,reachable,200,https://github.com/meltano/meltano,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:47.323278+00:00
+GB-78AF82A57EF5,Great Expectations/Frictionless,greatexpectations.io,reachable,200,https://greatexpectations.io/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:48.196921+00:00
+GB-790E3A5CE0E8,Eurostat API,ec.europa.eu/eurostat,reachable,200,https://ec.europa.eu/eurostat,text/html;charset=UTF-8,HEAD,,2026-11-18T01:39:48.259232+00:00
+GB-791ABD9306A2,Apache Superset,github.com/apache/superset,reachable,200,https://github.com/apache/superset,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:48.396652+00:00
+GB-7931EA6674B0,OpenStreetMap,openstreetmap.org,reachable,200,https://www.openstreetmap.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:48.773178+00:00
+GB-7A671778E03B,Firefly III,firefly-iii.org,reachable,200,https://firefly-iii.org/,text/html; charset=utf-8,GET(stream),,2026-11-18T01:39:48.960734+00:00
+GB-7A932C395282,xarray,github.com/pydata/xarray,reachable,200,https://github.com/pydata/xarray,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:49.349756+00:00
+GB-7AA2645E67C6,H3,github.com/uber/h3,reachable,200,https://github.com/uber/h3,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:49.451766+00:00
+GB-7B10DF18F67F,DWSIM,dwsim.org,reachable,200,https://dwsim.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:49.557143+00:00
+GB-7BEA03257E1B,China Historical GIS,fas.harvard.edu/chgis,request_error,,,,,"SSLError: HTTPSConnectionPool(host='fas.harvard.edu', port=443): Max retries exceeded with url: /chgis (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:39:49.816604+00:00
+GB-7C092C263940,SEC EDGAR,sec.gov/edgar,auth_required,403,https://sec.gov/edgar,text/html,GET(stream),,2026-11-18T01:39:50.238428+00:00
+GB-7D6634FD6A26,AutoGen,github.com/microsoft/autogen,reachable,200,https://github.com/microsoft/autogen,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:50.691681+00:00
+GB-7DC2E410DA03,Europeana,europeana.eu,auth_required,403,https://www.europeana.eu/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:39:51.212855+00:00
+GB-7DDB4FB32E8B,Volve/FORCE 2020,equinor.com,reachable,200,https://www.equinor.com/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:51.475327+00:00
+GB-7E3F08C7AB77,OpenHistoricalMap,openhistoricalmap.org,reachable,200,https://www.openhistoricalmap.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:51.791257+00:00
+GB-7EC9EE5FC6BD,DeepSeek 系列,github.com/deepseek-ai,reachable,200,https://github.com/deepseek-ai,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:52.878542+00:00
+GB-7EDDA03DC739,Copernicus Data Space,dataspace.copernicus.eu,reachable,200,https://dataspace.copernicus.eu/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:53.098943+00:00
+GB-7F5EF5F1B000,SBOL/SynBioHub/SBOLCanvas,sbolstandard.org,reachable,200,https://sbolstandard.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:53.836933+00:00
+GB-80412AF386D1,World Bank Pink Sheet,worldbank.org/commodities,reachable,200,https://www.worldbank.org/en/research/commodity-markets,text/html;charset=utf-8,HEAD,,2026-11-18T01:39:54.619398+00:00
+GB-809FB7AA7BB9,TerraTorch,github.com/terrastackai/terratorch,reachable,200,https://github.com/torchgeo/terratorch,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:54.752863+00:00
+GB-81CE897E71FA,Apache Spark,github.com/apache/spark,reachable,200,https://github.com/apache/spark,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:55.299442+00:00
+GB-823FC12948E5,PySAM/NREL SAM,github.com/NREL/pysam,reachable,200,https://github.com/NatLabRockies/pysam,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:55.477225+00:00
+GB-82E41347CB26,WRI 全球电厂数据库,datasets.wri.org,reachable,200,https://datasets.wri.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:56.162255+00:00
+GB-83B4F3B9CA1D,Cantera,cantera.org,reachable,200,https://cantera.org/,text/html,HEAD,,2026-11-18T01:39:56.199548+00:00
+GB-83BE4999B404,QGIS,qgis.org,reachable,200,https://qgis.org/,text/html,HEAD,,2026-11-18T01:39:56.829673+00:00
+GB-846FDCCA986E,Hugging Face Transformers,github.com/huggingface/transformers,reachable,200,https://github.com/huggingface/transformers,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:57.566572+00:00
+GB-84D55A7AC54C,Eurocontrol 开放数据,eurocontrol.int,reachable,200,https://www.eurocontrol.int/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:57.649245+00:00
+GB-8545D4AFA0E5,mizuRoute/Raven,github.com/ESCOMP/mizuRoute,reachable,200,https://github.com/ESCOMP/mizuRoute,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:57.683156+00:00
+GB-8570C2CCD076,USGS MRDS/USMIN,mrdata.usgs.gov,reachable,200,https://mrdata.usgs.gov/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:39:58.624765+00:00
+GB-86DE0C553E56,IRENA/IEA PVPS 数据,irena.org,auth_required,403,https://www.irena.org,text/html,GET(stream),,2026-11-18T01:39:58.867797+00:00
+GB-86E5421D9FDB,OpenTripPlanner,opentripplanner.org,reachable,200,https://www.opentripplanner.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:58.877337+00:00
+GB-87559355753D,Qdrant,github.com/qdrant/qdrant,reachable,200,https://github.com/qdrant/qdrant,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:59.229734+00:00
+GB-889015EE260C,Open Energy Platform,openenergy-platform.org,reachable,200,https://openenergyplatform.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:39:59.573082+00:00
+GB-88BF18D88963,CAMEO/PETRARCH2,github.com/openeventdata,reachable,200,https://github.com/openeventdata,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:00.103080+00:00
+GB-892549AA8629,GLEIF LEI,gleif.org,reachable,200,https://www.gleif.org/en,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:00.622392+00:00
+GB-89D42C0CECE3,Raster Vision,github.com/azavea/raster-vision,reachable,200,https://github.com/azavea/raster-vision,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:01.020342+00:00
+GB-8A37DEC3CDF5,Earth MRI/ 关键矿产填图,usgs.gov,request_error,,,,,"SSLError: HTTPSConnectionPool(host='usgs.gov', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:40:01.736619+00:00
+GB-8A5EB063286D,OpenSanctions,opensanctions.org,reachable,200,https://www.opensanctions.org:443/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:02.344196+00:00
+GB-8AE619857CF9,Correlates of War 外交子集,correlatesofwar.org,reachable,200,https://correlatesofwar.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:02.471949+00:00
+GB-8B3340C0A750,GMT,github.com/GenericMappingTools/gmt,reachable,200,https://github.com/GenericMappingTools/gmt,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:03.470153+00:00
+GB-8BC7EAB944BA,油轮 AIS 跟踪,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:40:03.508950+00:00
+GB-8C89CD891B79,OpenAP,github.com/junzis/openap,reachable,200,https://github.com/junzis/openap,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:03.509960+00:00
+GB-8CA2EF264C7D,EPANET/ 管网拓扑 OSM,openstreetmap.org,reachable,200,https://www.openstreetmap.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:04.445915+00:00
+GB-8D398E83D473,OpenVectorEditor/SBOLDesigner,github.com/TeselaGen/OpenVectorEditor,reachable,200,https://github.com/TeselaGen/OpenVectorEditor,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:04.649649+00:00
+GB-8D9A7B9B31DB,IISS Military Balance,iiss.org,auth_required,403,https://www.iiss.org/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:40:04.973653+00:00
+GB-8DC2C719F96C,pyModeS,github.com/junzis/pyModeS,reachable,200,https://github.com/junzis/pyModeS,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:05.228737+00:00
+GB-8E4E67D67C0D,STAC,stacspec.org,reachable,200,https://stacspec.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:05.566106+00:00
+GB-8EBE8007B85E,Metabase/Superset,metabase.com,reachable,200,https://www.metabase.com/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:05.766739+00:00
+GB-8F3C82B860E5,IMF Data/SDMX,data.imf.org,auth_required,403,https://data.imf.org/,text/html,GET(stream),,2026-11-18T01:40:06.034878+00:00
+GB-8F3C8D306AF9,OpenSCAP,open-scap.org,reachable,200,https://www.open-scap.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:06.265345+00:00
+GB-8F48E35C7D3C,OpenBoxes,openboxes.com,reachable,200,https://openboxes.com/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:06.658628+00:00
+GB-8F5434189FB2,libais/pyais,github.com/M0r13n/pyais,reachable,200,https://github.com/M0r13n/pyais,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:06.887798+00:00
+GB-8F96D5AA3B53,Planetary Computer,planetarycomputer.microsoft.com,reachable,200,https://planetarycomputer.microsoft.com/,text/html,HEAD,,2026-11-18T01:40:07.106424+00:00
+GB-8FEC26600157,USDA WASDE/PSD,usda.gov,auth_required,403,https://www.usda.gov/,text/html,GET(stream),,2026-11-18T01:40:07.744803+00:00
+GB-901DB0A8169B,EPANET,github.com/OpenWaterAnalytics/EPANET,reachable,200,https://github.com/OpenWaterAnalytics/EPANET,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:07.808755+00:00
+GB-907FB23EB212,Pile of Law/MultiLegalPile,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:40:07.932107+00:00
+GB-90B4A250655A,Milvus,github.com/milvus-io/milvus,reachable,200,https://github.com/milvus-io/milvus,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:07.933119+00:00
+GB-90B5080AB059,Cantera,cantera.org,reachable,200,https://cantera.org/,text/html,HEAD,,2026-11-18T01:40:08.718114+00:00
+GB-9113BBE658B1,MITRE ATT&CK/CWE,attack.mitre.org,reachable,200,https://attack.mitre.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:08.938265+00:00
+GB-9163DDAC38D4,Aleph （ OCCRP ）,aleph.occrp.org,reachable,200,https://aleph.occrp.org/,text/html; charset=utf-8,GET(stream),,2026-11-18T01:40:09.527245+00:00
+GB-9273CFE8B042,openSCM-two,github.com/iiasa/openSCM-two,not_found,404,https://github.com/iiasa/openSCM-two,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:09.595249+00:00
+GB-92CFFFEA213C,OldMapsOnline/David Rumsey,oldmapsonline.org,auth_required,403,https://oldmapsonline.org/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:40:10.332045+00:00
+GB-92EE87B2A016,Grafana Loki,grafana.com/oss/loki,reachable,200,https://grafana.com/oss/loki/,text/html,HEAD,,2026-11-18T01:40:10.996049+00:00
+GB-931AF190B8B3,提单数据开放源,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:40:11.086694+00:00
+GB-9322DC2D88DC,NetworkX/igraph,networkx.org,reachable,200,https://networkx.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:11.087706+00:00
+GB-9384A81594C3,GRASS GIS,grass.osgeo.org,reachable,200,https://grass.osgeo.org/,text/html,HEAD,,2026-11-18T01:40:11.525821+00:00
+GB-9399C4A9D163,Apache Iceberg,github.com/apache/iceberg,reachable,200,https://github.com/apache/iceberg,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:11.747009+00:00
+GB-939AD02FA7A5,WhiteboxTools,github.com/jblindsay/whitebox-tools,reachable,200,https://github.com/jblindsay/whitebox-tools,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:12.060421+00:00
+GB-947DD48E6332,Shapely,github.com/shapely/shapely,reachable,200,https://github.com/shapely/shapely,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:12.094646+00:00
+GB-9576ACE893C5,OpenContracts,github.com/Open-Source-Legal/OpenContracts,reachable,200,https://github.com/Open-Source-Legal/OpenContracts,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:12.270832+00:00
+GB-96C5387FB9EE,OpenMetadata/DataHub,open-metadata.org,reachable,200,https://open-metadata.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:12.533741+00:00
+GB-9708747623AB,Akoma Ntoso/LEOS,akomantoso.org,reachable,200,https://akomantoso.org/,text/html,HEAD,,2026-11-18T01:40:13.030185+00:00
+GB-9712233B36A2,Pandapipes,github.com/e2nIEE/pandapipes,reachable,200,https://github.com/e2nIEE/pandapipes,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:13.041965+00:00
+GB-981497BFA852,Open Supply Hub,opensupplyhub.org,reachable,200,https://opensupplyhub.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:13.084145+00:00
+GB-9819CD1B5AE3,Beancount/Ledger,github.com/beancount/beancount,reachable,200,https://github.com/beancount/beancount,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:13.296836+00:00
+GB-984B6F05406A,OpenDroneMap/WebODM,github.com/OpenDroneMap/ODM,reachable,200,https://github.com/OpenDroneMap/ODM,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:13.739644+00:00
+GB-984E28ABCC33,Critical Minerals 数据（ IEA/USGS ）,iea.org,reachable,200,https://www.iea.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:14.109864+00:00
+GB-9868003B0EBA,Keycloak/Ory,keycloak.org,reachable,200,https://www.keycloak.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:14.210457+00:00
+GB-988271E16100,CFR Global Conflict Tracker,cfr.org/global-conflict-tracker,reachable,200,https://www.cfr.org/global-conflict-tracker,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:14.507716+00:00
+GB-9927FC1D6E37,HOT/OSM Tasking Manager,tasking.openstreetmap.org,request_error,,,,,"SSLError: HTTPSConnectionPool(host='tasking.openstreetmap.org', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:40:14.536477+00:00
+GB-994EF000158B,DHS Program,dhsprogram.com,reachable,200,https://dhsprogram.com/,text/html;charset=UTF-8,HEAD,,2026-11-18T01:40:15.230494+00:00
+GB-9984207E2EC7,IPU Parline,data.ipu.org,auth_required,403,https://data.ipu.org/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:40:15.494873+00:00
+GB-99C8960B281D,HGIS 分析（ QGIS+ 历史图层）,qgis.org,reachable,200,https://qgis.org/,text/html,HEAD,,2026-11-18T01:40:15.837306+00:00
+GB-9A1114DA9ADD,Aleph （ OCCRP ）,aleph.occrp.org,reachable,200,https://aleph.occrp.org/,text/html; charset=utf-8,GET(stream),,2026-11-18T01:40:15.883785+00:00
+GB-9A22BB9A7528,UN WPP,population.un.org,reachable,200,https://www.un.org/development/desa/pd/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:16.270896+00:00
+GB-9A5DD6EE783B,Biopython/Bioconductor,biopython.org,reachable,200,https://biopython.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:16.737325+00:00
+GB-9A95FE48F1EA,OpenSanctions+OFAC,opensanctions.org,reachable,200,https://www.opensanctions.org:443/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:16.931904+00:00
+GB-9AC193454B1E,pandapower,github.com/e2nIEE/pandapower,reachable,200,https://github.com/e2nIEE/pandapower,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:17.565377+00:00
+GB-9ADF2936B0B6,DBnomics,db.nomics.world,reachable,200,https://db.nomics.world/,text/html,HEAD,,2026-11-18T01:40:17.847218+00:00
+GB-9AF5AB726370,titiler,github.com/developmentseed/titiler,reachable,200,https://github.com/developmentseed/titiler,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:17.939463+00:00
+GB-9B660F2CCA07,MONAI/nnU-Net/3D Slicer,monai.io,reachable,200,https://monai.io/,text/html,HEAD,,2026-11-18T01:40:18.416451+00:00
+GB-9BA08BFC0C2E,GTFS/GTFS-RT,gtfs.org,reachable,200,https://gtfs.org/,text/html,HEAD,,2026-11-18T01:40:18.827442+00:00
+GB-9C7C8EA5AAEE,JODI Oil,jodidata.org,reachable,200,https://www.jodidata.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:18.956531+00:00
+GB-9C97E698E97C,Memgraph,memgraph.com,reachable,200,https://memgraph.com/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:19.043633+00:00
+GB-9CD5413D5C4D,Bellingcat 工具集,bellingcat.com,reachable,200,https://www.bellingcat.com/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:19.411463+00:00
+GB-9CE7F6251B1C,osiris/conflict-globe,github.com/trevorcapps/osiris,reachable,200,https://github.com/trevorcapps/osiris,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:20.031342+00:00
+GB-9D3F1B3F331A,Our World in Data,ourworldindata.org,reachable,200,https://ourworldindata.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:20.417774+00:00
+GB-9D3FE1186D03,GeoPandas,github.com/geopandas/geopandas,reachable,200,https://github.com/geopandas/geopandas,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:20.823343+00:00
+GB-9DB24DC82EA0,QGIS 航空分析插件,qgis.org,reachable,200,https://qgis.org/,text/html,HEAD,,2026-11-18T01:40:20.898288+00:00
+GB-9E208A834BD9,Valhalla,github.com/valhalla/valhalla,reachable,200,https://github.com/valhalla/valhalla,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:21.076134+00:00
+GB-9E33CB757B6C,OpenRailwayMap/OSM Rail,openrailwaymap.org,reachable,200,https://openrailwaymap.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:21.811760+00:00
+GB-9F09CF155828,Global Energy Monitor,globalenergymonitor.org,reachable,200,https://globalenergymonitor.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:21.821409+00:00
+GB-9F3FE1C570BE,GEM 风光追踪,globalenergymonitor.org,reachable,200,https://globalenergymonitor.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:21.980957+00:00
+GB-9F8A288449C6,OpenTopography,opentopography.org,reachable,200,https://opentopography.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:22.041066+00:00
+GB-9FDA9E70B3E5,CCXT,github.com/ccxt/ccxt,reachable,200,https://github.com/ccxt/ccxt,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:22.818768+00:00
+GB-A0176FC53DDD,GenX,github.com/GenXProject/GenX,reachable,200,https://github.com/GenXProject/GenX.jl,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:22.910404+00:00
+GB-A061D79DE831,Overpass API,overpass-api.de,reachable,200,https://overpass-api.de/,text/html,HEAD,,2026-11-18T01:40:22.978490+00:00
+GB-A09CCAD6A084,Unsloth,github.com/unslothai/unsloth,reachable,200,https://github.com/unslothai/unsloth,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:23.948568+00:00
+GB-A0E2CC15A0FC,ENTSOG/GIE Transparency,transparency.entsog.eu,reachable,200,https://transparency.entsog.eu/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:24.116061+00:00
+GB-A10384CA1771,MATPOWER,matpower.org,reachable,200,https://matpower.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:24.208620+00:00
+GB-A143F8CB32E4,OpenFisca/Catala,openfisca.org,reachable,200,https://openfisca.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:24.382693+00:00
+GB-A17B975933BF,CarbonPlan 工具集,github.com/carbonplan,reachable,200,https://github.com/carbonplan,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:24.838461+00:00
+GB-A34ECA0057DC,Open Food Network,openfoodnetwork.org,reachable,200,https://openfoodnetwork.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:25.010163+00:00
+GB-A3506B73A891,World Bank WITS,wits.worldbank.org,reachable,200,https://wits.worldbank.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:25.645297+00:00
+GB-A3936FC577BD,AgMIP/pSIMS,agmip.org,reachable,200,https://agmip.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:25.712386+00:00
+GB-A3B25494DEA9,CLIO-INFRA,clio-infra.eu,reachable,200,https://clio-infra.eu/,text/html,HEAD,,2026-11-18T01:40:25.895161+00:00
+GB-A44001F7AC2A,Wikidata SPARQL,wikidata.org,reachable,200,https://www.wikidata.org/wiki/Wikidata:Main_Page,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:26.214692+00:00
+GB-A489725EE879,OpenBB Platform,github.com/OpenBB-finance/OpenBB,reachable,200,https://github.com/openbq-org/OpenBB,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:27.050464+00:00
+GB-A492627AEB05,IMF Primary Commodity Prices,imf.org,auth_required,403,https://imf.org/,text/html,GET(stream),,2026-11-18T01:40:27.118650+00:00
+GB-A4C3C91AC84A,EIA API,eia.gov/opendata,server_error,503,https://www.eia.gov:443/opendata,text/html,HEAD,,2026-11-18T01:40:27.289519+00:00
+GB-A4DAF312D5D5,Prefect,github.com/PrefectHQ/prefect,reachable,200,https://github.com/PrefectHQ/prefect,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:27.817133+00:00
+GB-A4EB31560BC8,VROOM,github.com/VROOM-Project/vroom,reachable,200,https://github.com/VROOM-Project/vroom,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:28.160835+00:00
+GB-A5233210B2A3,Google Earth Engine,earthengine.google.com,reachable,200,https://earthengine.google.com/,text/html,HEAD,,2026-11-18T01:40:28.604768+00:00
+GB-A53D8B1C5735,OECD Data Explorer,data-explorer.oecd.org,reachable,200,https://data-explorer.oecd.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:28.668233+00:00
+GB-A57BF653EE4D,AquaCrop-OSPy,github.com/aquacropos/aquacrop,reachable,200,https://github.com/aquacropos/aquacrop,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:28.997162+00:00
+GB-A676ED58330F,IPUMS International,international.ipums.org,reachable,200,https://international.ipums.org/international/,text/html,HEAD,,2026-11-18T01:40:29.133485+00:00
+GB-A67CCF4FDEB5,ArcticDEM/REMA,pgc.umn.edu,reachable,200,https://www.pgc.umn.edu/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:29.555402+00:00
+GB-A6918C276D58,UN Comtrade/WITS,comtrade.un.org,reachable,200,https://comtrade.un.org/,text/html,HEAD,,2026-11-18T01:40:29.981066+00:00
+GB-A6B7F24DC4E0,储能建模（ PyPSA-Storage ）,pypsa.org,reachable,200,https://pypsa.org/,text/html,HEAD,,2026-11-18T01:40:30.277576+00:00
+GB-A6E607EC9572,AutoGPT,github.com/Significant-Gravitas/AutoGPT,reachable,200,https://github.com/Significant-Gravitas/AutoGPT,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:30.606857+00:00
+GB-A8904978A877,PEFT,github.com/huggingface/peft,reachable,200,https://github.com/huggingface/peft,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:30.655415+00:00
+GB-A999D4BDDEC3,Sentinel-2 矿区监测,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:40:31.239640+00:00
+GB-A9C277D46BFD,OpenSanctions+yente,opensanctions.org,reachable,200,https://www.opensanctions.org:443/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:31.241646+00:00
+GB-AA9D0330E8B4,GridCal,github.com/SanPen/GridCal,reachable,200,https://github.com/SanPen/VeraGrid,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:31.607216+00:00
+GB-ABFF5512B93F,OpenSPG/KAG,github.com/OpenSPG/KAG,reachable,200,https://github.com/OpenSPG/KAG,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:31.637692+00:00
+GB-AC367F6E96C7,OneGeology,onegeology.org,reachable,200,https://onegeology.org/,text/html,HEAD,,2026-11-18T01:40:32.349722+00:00
+GB-ADB22114BD63,CrewAI,github.com/crewAIInc/crewAI,reachable,200,https://github.com/crewAIInc/crewAI,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:32.372885+00:00
+GB-ADB3E12B80BB,GPW v4,sedac.ciesin.columbia.edu,request_error,,,,,"ReadTimeout: HTTPSConnectionPool(host='sedac.ciesin.columbia.edu', port=443): Read timed out. (read timeout=12)",2026-11-18T01:40:32.881836+00:00
+GB-AE1AB3759A15,World Bank Open Data,data.worldbank.org,auth_required,403,https://data.worldbank.org/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:40:33.003561+00:00
+GB-AEBF2A3CA3AB,mlfinlab 系列,hudsonthames.org,request_error,,,,,"ReadTimeout: HTTPSConnectionPool(host='hudsonthames.org', port=443): Read timed out. (read timeout=12)",2026-11-18T01:40:33.334928+00:00
+GB-AEFFE98EF355,MapLibre GL JS,github.com/maplibre/maplibre-gl-js,reachable,200,https://github.com/maplibre/maplibre-gl-js,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:33.769136+00:00
+GB-AFA33676A8CA,Companies House,companieshouse.gov.uk,reachable,200,https://www.gov.uk/government/organisations/companies-house,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:33.985646+00:00
+GB-AFB8C2CD23D2,nano-graphrag,github.com/gusye1234/nano-graphrag,reachable,200,https://github.com/gusye1234/nano-graphrag,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:34.660674+00:00
+GB-B057CAF38A37,GDELT 军事事件子集,gdeltproject.org,reachable,200,https://gdeltproject.org/,text/html,HEAD,,2026-11-18T01:40:35.621067+00:00
+GB-B0D30CEA834D,Pyomo,pyomo.org,reachable,200,https://www.pyomo.org/,text/html;charset=utf-8,HEAD,,2026-11-18T01:40:36.036098+00:00
+GB-B16315D9FEFB,comtradeapi/tradestatistics.io,github.com/tradestatistics,reachable,200,https://github.com/tradestatistics,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:36.074683+00:00
+GB-B28FA00996EC,Valhalla,valhalla.github.io,not_found,404,https://valhalla.github.io/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:37.022395+00:00
+GB-B29028819551,pandas/statsmodels,pandas.pydata.org,reachable,200,https://pandas.pydata.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:37.058283+00:00
+GB-B39377FB0B58,IIIF,iiif.io,reachable,200,https://iiif.io/,text/html,HEAD,,2026-11-18T01:40:37.535190+00:00
+GB-B4602AFFA6F7,LME/CME 公开结算数据,cmegroup.com,auth_required,403,https://cmegroup.com/,application/json,GET(stream),,2026-11-18T01:40:37.590489+00:00
+GB-B504284F1115,MDAnalysis/PyMOL/VMD,mdanalysis.org,reachable,200,https://www.mdanalysis.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:38.039713+00:00
+GB-B5150D02D177,GEBCO/EMODnet,gebco.net,reachable,200,https://www.gebco.net/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:38.359218+00:00
+GB-B528C35B0CDD,OpenStreetMap+OSRM,openstreetmap.org,reachable,200,https://www.openstreetmap.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:40.210346+00:00
+GB-B697C62861CE,Polity5,systemicpeace.org,reachable,200,https://www.systemicpeace.org/,text/html,HEAD,,2026-11-18T01:40:40.224442+00:00
+GB-B6F283D22038,oemof,oemof.org,reachable,200,https://oemof.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:41.769215+00:00
+GB-B71F12E8C60F,AquaCrop-OSPy,github.com/aquacropos/aquacrop,reachable,200,https://github.com/aquacropos/aquacrop,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:42.792902+00:00
+GB-B820B37F657D,LangGraph,github.com/langchain-ai/langgraph,reachable,200,https://github.com/langchain-ai/langgraph,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:43.183828+00:00
+GB-B8F1A0C4639A,Gutenberg/HathiTrust/Internet Archive,gutenberg.org,server_error,503,https://gutenberg.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:43.272288+00:00
+GB-B91A74957F15,Smithsonian Open Access,si.edu/openaccess,auth_required,403,https://www.si.edu/openaccess,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:40:44.087706+00:00
+GB-B9BFE3C538A1,OpenCorporates,opencorporates.com,reachable,200,https://opencorporates.com/,text/html,HEAD,,2026-11-18T01:40:44.673649+00:00
+GB-B9C07D536A00,Natural Earth,naturalearthdata.com,reachable,200,https://www.naturalearthdata.com/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:45.144016+00:00
+GB-B9ED5E7C77DB,TradeMaster/FinRL-Meta,github.com/AI4Finance-Foundation,reachable,200,https://github.com/AI4Finance-Foundation,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:45.485632+00:00
+GB-BA081AB504B9,MRST,github.com/SINTEF-AppliedCompSci/MRST,reachable,200,https://github.com/SINTEF-AppliedCompSci/MRST,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:45.631127+00:00
+GB-BB2A41BE5397,Cello/pySBOL/DNAplotlib,github.com/CIDARLAB/cello,reachable,200,https://github.com/CIDARLAB/cello,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:46.043197+00:00
+GB-BBECA0B635F4,BiGG/ModelSEED/gapseq,bigg.ucsd.edu,reachable,200,https://bigg.ucsd.edu/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:40:46.479864+00:00
+GB-BC3F82403EDA,FAS Nuclear Notebook,thebulletin.org,reachable,200,https://thebulletin.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:46.604728+00:00
+GB-BCB19EA8F57B,Saleor/WooCommerce,saleor.io,reachable,200,https://saleor.io/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:47.066701+00:00
+GB-BCBD4E3400F8,Our World in Data 历史数据,ourworldindata.org,reachable,200,https://ourworldindata.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:47.097797+00:00
+GB-BD88B9983BD4,Water Accounting Model,github.com/wateraccounting,reachable,200,https://github.com/wateraccounting,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:47.173809+00:00
+GB-BE5A976EC0EC,ResInsight,github.com/OPM/ResInsight,reachable,200,https://github.com/OPM/ResInsight,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:47.619783+00:00
+GB-BF2F73823D86,Mistral 系列,github.com/mistralai,reachable,200,https://github.com/mistralai,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:47.848754+00:00
+GB-BF9C1AE0EB8E,Microsoft Agent Framework,github.com/microsoft/agent-framework,not_found,404,https://github.com/microsoft/agent-framework,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:48.236206+00:00
+GB-BFCE79340AAE,Wikidata 军力结构,wikidata.org,reachable,200,https://www.wikidata.org/wiki/Wikidata:Main_Page,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:48.456168+00:00
+GB-C03D511F73E7,Omeka/CollectiveAccess/Arches,omeka.org,reachable,200,https://omeka.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:48.710977+00:00
+GB-C0DB59B2015E,ITC Trade Map/MAcMap,trademap.org,reachable,200,https://www.trademap.org/,text/html,HEAD,,2026-11-18T01:40:48.806932+00:00
+GB-C1ADB0D52AAE,UNCTAD TRAINS,wits.worldbank.org,reachable,200,https://wits.worldbank.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:48.834051+00:00
+GB-C2223E73B7EF,GLEAM,fao.org/gleam,reachable,200,https://www.fao.org/gleam,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:49.537371+00:00
+GB-C22C8F6A480F,GADM,gadm.org,reachable,200,https://gadm.org/,text/html,HEAD,,2026-11-18T01:40:49.783024+00:00
+GB-C264CA0BD9E6,llama.cpp,github.com/ggml-org/llama.cpp,reachable,200,https://github.com/ggml-org/llama.cpp,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:50.017357+00:00
+GB-C28D29C3A15C,PyTorch,github.com/pytorch/pytorch,reachable,200,https://github.com/pytorch/pytorch,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:50.776802+00:00
+GB-C2ACA6F471AF,GROBID,github.com/kermitt2/grobid,reachable,200,https://github.com/grobidOrg/grobid,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:50.869462+00:00
+GB-C3F666610E7A,Metabase/Redash,metabase.com,reachable,200,https://www.metabase.com/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:50.992597+00:00
+GB-C43A36276BDB,Polars,github.com/pola-rs/polars,reachable,200,https://github.com/pola-rs/polars,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:51.228101+00:00
+GB-C4454F1962AE,OHIF Viewer/dcmtk/pydicom,ohif.org,reachable,200,https://ohif.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:51.719922+00:00
+GB-C4640A1D9072,Atlite,github.com/PyPSA/atlite,reachable,200,https://github.com/PyPSA/atlite,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:51.758856+00:00
+GB-C472433A0297,Airbyte,github.com/airbytehq/airbyte,reachable,200,https://github.com/airbytehq/airbyte,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:52.138863+00:00
+GB-C49AE3877072,LPJmL/ORCHIDEE-Crop,github.com/PIK-LPJmL,reachable,200,https://github.com/PIK-LPJmL,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:52.174428+00:00
+GB-C510A79AA6BB,OpenSky Network,opensky-network.org,auth_required,403,https://opensky-network.org/,text/html,GET(stream),,2026-11-18T01:40:52.670980+00:00
+GB-C528476B7ABF,DesInventar,desinventar.net,request_error,,,,,"ReadTimeout: HTTPSConnectionPool(host='www.desinventar.net', port=443): Read timed out. (read timeout=12)",2026-11-18T01:40:52.784016+00:00
+GB-C52C35D57535,Seshat Global History Databank,seshatdatabank.info,reachable,200,https://seshatdatabank.info/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:53.077028+00:00
+GB-C5522FB87D50,legislation.gov.uk API,legislation.gov.uk,reachable,200,https://www.legislation.gov.uk:443/,text/html;charset=utf-8,HEAD,,2026-11-18T01:40:53.120141+00:00
+GB-C5BBBDDCAA4B,FreeCAD,freecad.org,reachable,200,https://www.freecad.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:53.789783+00:00
+GB-C68ED8A1D0CB,Wikidata 时间模型,wikidata.org,reachable,200,https://www.wikidata.org/wiki/Wikidata:Main_Page,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:55.267790+00:00
+GB-C6A04CA6A88B,FEWS NET,fews.net,reachable,200,https://fews.net/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:55.308370+00:00
+GB-C6E69B511234,Sentinel-5P/Carbon Mapper,carbonmapper.org,reachable,200,https://carbonmapper.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:56.332387+00:00
+GB-C70981A535FF,lasio/welly,github.com/kinverarity1/lasio,reachable,200,https://github.com/kinverarity1/lasio,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:56.496050+00:00
+GB-C7691B6237F2,Open Data Cube,opendatacube.org,reachable,200,https://www.opendatacube.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:56.921198+00:00
+GB-C7B1BD0E0C4B,Global Gas Flaring Tracker,worldbank.org/flaring,not_found,404,https://www.worldbank.org/flaring,text/html;charset=utf-8,HEAD,,2026-11-18T01:40:57.369065+00:00
+GB-C8003FCE16AD,SUMO,eclipse.dev/sumo,reachable,200,https://eclipse.dev/sumo/,text/html,HEAD,,2026-11-18T01:40:57.871669+00:00
+GB-C835BC390BB9,CEPII BACI,cepii.fr,request_error,,,,,"ReadTimeout: HTTPSConnectionPool(host='cepii.fr', port=443): Read timed out. (read timeout=12)",2026-11-18T01:40:58.390386+00:00
+GB-C84141D67FFB,DWSIM,dwsim.org,reachable,200,https://dwsim.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:40:59.230176+00:00
+GB-C8BD37B1C068,PyPortfolioOpt,github.com/robertmartin8/PyPortfolioOpt,reachable,200,https://github.com/PyPortfolio/PyPortfolioOpt,text/html; charset=utf-8,HEAD,,2026-11-18T01:40:59.618939+00:00
+GB-C93D137E5755,GHSL,ghsl.jrc.ec.europa.eu,reachable,200,https://human-settlement.emergency.copernicus.eu/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:00.684374+00:00
+GB-CA409BA88952,vectorbt,github.com/polakowo/vectorbt,reachable,200,https://github.com/polakowo/vectorbt,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:01.647660+00:00
+GB-CA846B20C6C8,Tesseract/OCRmyPDF,github.com/tesseract-ocr,reachable,200,https://github.com/tesseract-ocr,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:02.409412+00:00
+GB-CA9B3AE8545F,DESTA/UN Treaty Collection,desta.cepr.org,request_error,,,,,"SSLError: HTTPSConnectionPool(host='desta.cepr.org', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:41:02.520335+00:00
+GB-CAC67552F3D9,GAEZ,gAEZ.iiasa.ac.at,request_error,,,,,"ReadTimeout: HTTPSConnectionPool(host='gaez.iiasa.ac.at', port=443): Read timed out. (read timeout=12)",2026-11-18T01:41:03.339642+00:00
+GB-CB73814A4EDA,SGLang,github.com/sgl-project/sglang,reachable,200,https://github.com/sgl-project/sglang,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:05.964683+00:00
+GB-CB7CCA0D2598,legal-bert 等法律模型,huggingface.co,reachable,200,https://huggingface.co/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:06.802169+00:00
+GB-CC14FCDECD51,MapServer,github.com/MapServer/MapServer,reachable,200,https://github.com/MapServer/MapServer,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:07.100361+00:00
+GB-CD2A3D1264BE,Meta Data for Good,dataforgood.facebook.com,reachable,200,https://ai.meta.com/ai-for-good/,"text/html; charset=""utf-8""",HEAD,,2026-11-18T01:41:07.951630+00:00
+GB-CD7C089DF436,Nextflow/Snakemake/Galaxy,nextflow.io,reachable,200,https://nextflow.io/,text/html,HEAD,,2026-11-18T01:41:08.517976+00:00
+GB-CD8EA88006B0,Sentinel-1/2 、 Landsat,copernicus.eu,reachable,200,https://www.copernicus.eu/en,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:09.350224+00:00
+GB-CDC497676106,segment-geospatial,github.com/opengeos/segment-geospatial,reachable,200,https://github.com/opengeos/segment-geospatial,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:09.943638+00:00
+GB-CE29E49A826A,全球矿区清单（ Maus 等）,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:41:10.583001+00:00
+GB-CE3AE9B5FBD8,Apache Parquet/Arrow,arrow.apache.org,reachable,200,https://arrow.apache.org/,text/html,HEAD,,2026-11-18T01:41:10.584552+00:00
+GB-CE5BF41E38A2,OpenPLC,openplcproject.com,request_error,,,,,"SSLError: HTTPSConnectionPool(host='openplcproject.com', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:41:10.973849+00:00
+GB-CF0F9FACA8AC,V-Dem,v-dem.net,reachable,200,https://v-dem.net/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:10.979700+00:00
+GB-CF6931A47C1A,RAGFlow,github.com/infiniflow/ragflow,reachable,200,https://github.com/infiniflow/ragflow,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:11.026205+00:00
+GB-CF6A72C4595C,demoTools/R 人口学工具,github.com/DemoTools,reachable,200,https://github.com/DemoTools,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:11.943560+00:00
+GB-CF7E72B6E58B,COBRApy/mewpy/OptFlux,cobrapy.readthedocs.io,reachable,200,https://cobrapy.readthedocs.io/en/latest/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:12.628677+00:00
+GB-D16CAC2028F6,ATLAS/TRIP,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:41:12.696078+00:00
+GB-D19ACB189395,KEGG/MetaCyc/Rhea/Reactome,rhea-db.org,reachable,200,https://www.rhea-db.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:12.696078+00:00
+GB-D1CB5C488EB0,Open Data Cube,github.com/opendatacube/datacube-core,reachable,200,https://github.com/opendatacube/datacube-core,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:13.330428+00:00
+GB-D214D14B86C4,NOAA Marine Cadastre AIS,marinecadastre.gov,reachable,200,https://hub.marinecadastre.gov,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:14.240658+00:00
+GB-D226823BB2F3,MEDSL/OpenElections,github.com/MEDSL,reachable,200,https://github.com/MEDSL,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:14.726727+00:00
+GB-D24B6EE42F17,Partridge/Peartree,github.com/remix/partridge,reachable,200,https://github.com/remix/partridge,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:15.411698+00:00
+GB-D2B3E311363E,ib_insync/IB API,github.com/erdewit/ib_insync,reachable,200,https://github.com/erdewit/ib_insync,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:15.449705+00:00
+GB-D3A173B226A1,DuckDB,github.com/duckdb/duckdb,reachable,200,https://github.com/duckdb/duckdb,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:15.603782+00:00
+GB-D4AE76B00B48,UCDP GED,ucdp.uu.se,reachable,200,https://ucdp.uu.se/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:16.333859+00:00
+GB-D4FD47854100,WTO Data Portal,data.wto.org,reachable,200,https://data.wto.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:16.540903+00:00
+GB-D5BF3850DD45,CMIP6/ESGF,esgf-node.llnl.gov,reachable,200,https://metagrid.esgf-west.org/,text/html,HEAD,,2026-11-18T01:41:16.568014+00:00
+GB-D5C616F882FA,OFAC SDN/EU Consolidated/UN List,ofac.treasury.gov,reachable,200,https://ofac.treasury.gov/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:17.079359+00:00
+GB-D5EFCC3550F4,DWSIM/OpenModelica 过程模拟,dwsim.org,reachable,200,https://dwsim.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:17.114150+00:00
+GB-D67933D0C4AF,energydata.info,energydata.info,reachable,200,https://energydata.info/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:17.637713+00:00
+GB-D6E133E93AFF,ClimaX,github.com/microsoft/ClimaX,reachable,200,https://github.com/microsoft/ClimaX,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:17.930999+00:00
+GB-D6FE71537309,Apache Flink,github.com/apache/flink,reachable,200,https://github.com/apache/flink,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:18.901738+00:00
+GB-D7FC03302AB6,GRDC,bafg.de/GRDC,reachable,200,https://grdc.bafg.de/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:41:18.912544+00:00
+GB-D8602957F8CA,PYPOWER,github.com/rwl/PYPOWER,reachable,200,https://github.com/rwl/PYPOWER,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:19.211285+00:00
+GB-DA263F0FC855,UNGA Speech Corpus,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:41:19.792133+00:00
+GB-DA9EC18BAB11,UNSC 决议语料,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:41:19.793138+00:00
+GB-DADE4A04282B,LightRAG,github.com/HKUDS/LightRAG,reachable,200,https://github.com/HKUDS/LightRAG,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:19.793138+00:00
+GB-DB9CC89AE212,Node-RED,nodered.org,reachable,200,https://nodered.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:19.841742+00:00
+GB-DBB27508A649,BlueSky,github.com/TUDelft-CNS-ATM/bluesky,reachable,200,https://github.com/TUDelft-CNS-ATM/bluesky,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:20.115244+00:00
+GB-DBD8F8ECCD0D,xclim/icclim,xclim.readthedocs.io,reachable,200,https://xclim.readthedocs.io/en/stable/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:20.320667+00:00
+GB-DCAE42054A03,Calliope,github.com/calliope-project/calliope,reachable,200,https://github.com/calliope-project/calliope,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:20.849875+00:00
+GB-DCC8EADFD331,sec-edgar-downloader,github.com/jadchaar/sec-edgar-downloader,reachable,200,https://github.com/jadchaar/sec-edgar-downloader,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:20.929668+00:00
+GB-DCD21916CA27,ESA SNAP,step.esa.int,reachable,200,https://step.esa.int/main/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:21.178829+00:00
+GB-DDF92D66BA5E,VCI/ 植被状况指数,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:41:21.810338+00:00
+GB-DEE776D71263,Semantic Kernel,github.com/microsoft/semantic-kernel,reachable,200,https://github.com/microsoft/semantic-kernel,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:21.810338+00:00
+GB-DEF76624144B,vLLM,github.com/vllm-project/vllm,reachable,200,https://github.com/vllm-project/vllm,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:22.123642+00:00
+GB-DF905893103B,r5 （ Conveyal ）,github.com/conveyal/r5,reachable,200,https://github.com/conveyal/r5,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:22.596557+00:00
+GB-DFE0D2B0841B,earthkit/CliMetLab,github.com/ecmwf/earthkit,reachable,200,https://github.com/ecmwf/earthkit,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:22.775804+00:00
+GB-E01714157EFC,Apache Fineract,fineract.apache.org,reachable,200,https://fineract.apache.org/,text/html,HEAD,,2026-11-18T01:41:22.929246+00:00
+GB-E135BCD487D9,OpenSanctions,opensanctions.org,reachable,200,https://www.opensanctions.org:443/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:23.313341+00:00
+GB-E13D1AF1F647,CSIS 等智库公开数据,csis.org,reachable,200,https://www.csis.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:23.462831+00:00
+GB-E15B217755CB,Ocean Data Platform,oceandataplatform.org,request_error,,,,,"SSLError: HTTPSConnectionPool(host='oceandataplatform.org', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:41:24.168087+00:00
+GB-E17F7C1645F8,Media Cloud,mediacloud.org,reachable,200,https://www.mediacloud.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:24.211393+00:00
+GB-E20D708E5854,PyPSA-Earth/Eur/USA,github.com/pypsa-meets-earth/pypsa-earth,reachable,200,https://github.com/pypsa-meets-earth/pypsa-earth,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:24.425181+00:00
+GB-E24D0D03A23E,GIEWS FPMA,fao.org/giews/food-prices,reachable,200,https://www.fao.org/giews/food-prices,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:25.309216+00:00
+GB-E318FB522DC0,vn.py,github.com/vnpy/vnpy,reachable,200,https://github.com/vnpy/vnpy,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:25.618226+00:00
+GB-E36415A7EA36,LLaMA-Factory,github.com/hiyouga/LLaMA-Factory,reachable,200,https://github.com/hiyouga/LlamaFactory,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:25.766168+00:00
+GB-E36E504E66F7,GemPy,gempy.org,reachable,200,https://www.gempy.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:26.471212+00:00
+GB-E387B3C5E022,Orbat/ 军事地理工具,qgis.org,reachable,200,https://qgis.org/,text/html,HEAD,,2026-11-18T01:41:27.054738+00:00
+GB-E3AAC6AA250B,samtools/GATK/DeepVariant,github.com/samtools/samtools,reachable,200,https://github.com/samtools/samtools,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:27.349799+00:00
+GB-E4A4287B013A,NeTEx/Transmodel,transmodel.org,auth_required,403,https://transmodel.org/,text/html,GET(stream),,2026-11-18T01:41:27.595017+00:00
+GB-E4C0A5EBD23E,GEBCO,gebco.net,reachable,200,https://www.gebco.net/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:27.810134+00:00
+GB-E4EA5DCA2F11,AISStream/aisstream.io,aisstream.io,reachable,200,https://aisstream.io/,text/html; charset=utf-8,GET(stream),,2026-11-18T01:41:27.873991+00:00
+GB-E616CC2049FF,OEC,oec.world,reachable,200,https://oec.world/en,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:28.330743+00:00
+GB-E6F39D950954,OpenTripPlanner,opentripplanner.org,reachable,200,https://www.opentripplanner.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:28.745384+00:00
+GB-E7C25F10EC99,IMO GISIS,gisis.imo.org,reachable,200,https://webaccounts.imo.org/Common/WebLogin.aspx?App=GISISPublic&ReturnUrl=https%3A%2F%2Fgisis.imo.org%2FPublic%2FShared%2FPublic%2FLogin.aspx,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:29.108197+00:00
+GB-E7EA74F57D5B,CourtListener/RECAP,courtlistener.com,auth_required,403,https://courtlistener.com/,text/html,GET(stream),,2026-11-18T01:41:29.306476+00:00
+GB-E81BB7B388BC,Weaviate,github.com/weaviate/weaviate,reachable,200,https://github.com/weaviate/weaviate,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:29.678414+00:00
+GB-E8288E106CDF,Awesome Spectral Indices,github.com/awesome-spectral-indices,reachable,200,https://github.com/awesome-spectral-indices,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:29.808823+00:00
+GB-E83FA46DE3FC,Wflow,github.com/openstreams/wflow,reachable,200,https://github.com/openstreams/wflow,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:30.499565+00:00
+GB-E8CE70B8BE18,天然气水合物数据库（ NIGS ）,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:41:30.697087+00:00
+GB-E9540D4A5091,Phoenix/RENL,—,request_error,,,,,InvalidURL: Failed to parse: Name '—' is not a valid IDNA label,2026-11-18T01:41:30.697087+00:00
+GB-EA5BEB4440EF,Scanpy/Seurat/Squidpy,scanpy.readthedocs.io,reachable,200,https://scanpy.scverse.org/en/stable/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:30.698095+00:00
+GB-EAC8E4C548D4,FAISS,github.com/facebookresearch/faiss,reachable,200,https://github.com/facebookresearch/faiss,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:30.703248+00:00
+GB-EB2D1D8D19B1,Global Energy Monitor,globalenergymonitor.org,reachable,200,https://globalenergymonitor.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:31.539419+00:00
+GB-EB6D79FF68DB,OpenSCAD,openscad.org,reachable,200,https://openscad.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:31.655708+00:00
+GB-EB781DD8185B,IMF PortWatch,portwatch.imf.org,reachable,200,https://portwatch.imf.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:32.070370+00:00
+GB-ED00D99ABDBC,Maddison Project,rug.nl/ggdc,reachable,200,https://www.rug.nl/ggdc/,text/html;charset=UTF-8,HEAD,,2026-11-18T01:41:32.110670+00:00
+GB-ED1B44272853,ais.lol 社区网络,ais.lol,request_error,,,,,"SSLError: HTTPSConnectionPool(host='ais.lol', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')))",2026-11-18T01:41:32.605961+00:00
+GB-EE3EB973AC1C,USDA PSD/WASDE,apps.fas.usda.gov/psdonline,reachable,200,https://apps.fas.usda.gov/psdonline/app/index.html,text/html,HEAD,,2026-11-18T01:41:33.066190+00:00
+GB-EE74F8159A31,FAOSTAT,fao.org/faostat,reachable,200,https://www.fao.org/faostat/,text/html,HEAD,,2026-11-18T01:41:33.235719+00:00
+GB-EE991CC5FDA4,JuMP,jump.dev,reachable,200,https://jump.dev/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:34.323195+00:00
+GB-EEC01AF3DBEE,LangChain,github.com/langchain-ai/langchain,reachable,200,https://github.com/langchain-ai/langchain,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:34.678672+00:00
+GB-EF29CDAB41EF,LISFLOOD,github.com/ec-jrc/lisflood-code,reachable,200,https://github.com/ec-jrc/lisflood-code,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:35.159793+00:00
+GB-EF320D013997,Nominatim,github.com/osm-search/Nominatim,reachable,200,https://github.com/osm-search/Nominatim,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:35.193602+00:00
+GB-EF33F97B65C6,OpenModelica + ThermoFluid,openmodelica.org,reachable,200,https://openmodelica.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:35.530561+00:00
+GB-EF75CA115C70,Sentinel-3/SWOT,esa.int,reachable,200,https://www.esa.int/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:35.902417+00:00
+GB-EF86D2A74C12,Diplometrics,dataverse.harvard.edu,reachable,202,https://dataverse.harvard.edu/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:36.096534+00:00
+GB-F0AC6AAC256E,quantstats/empyrical,github.com/ranaroussi/quantstats,reachable,200,https://github.com/ranaroussi/quantstats,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:36.098497+00:00
+GB-F0B6329D4EF4,Media Cloud+GDELT GKG,mediacloud.org,reachable,200,https://www.mediacloud.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:36.297696+00:00
+GB-F0B7CAA62FAD,UNESCO UIS/ 世界遗产数据,uis.unesco.org,reachable,200,https://www.uis.unesco.org/en,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:36.992776+00:00
+GB-F1155E0AE5FC,S-57/S-101 海图处理,gdal.org,reachable,200,https://gdal.org/en/stable/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:37.014784+00:00
+GB-F2377D2EB691,OGC API 系列,ogc.org,reachable,200,https://www.ogc.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:37.072906+00:00
+GB-F299E56D413C,Blender/BlenderGIS,blender.org,auth_required,403,https://www.blender.org/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:41:37.539389+00:00
+GB-F2BEA86CA98C,Wikidata/Wikimedia Commons,wikidata.org,reachable,200,https://www.wikidata.org/wiki/Wikidata:Main_Page,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:37.784784+00:00
+GB-F481464ADB06,ECMWF ecCodes,github.com/ecmwf/eccodes,reachable,200,https://github.com/ecmwf/eccodes,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:38.850228+00:00
+GB-F4B8BF1A216A,OpenTripPlanner,opentripplanner.org,reachable,200,https://www.opentripplanner.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:39.297672+00:00
+GB-F57A65EBCC89,ERPNext/Odoo/Tryton,erpnext.com,reachable,200,https://frappe.io/erpnext,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:39.832111+00:00
+GB-F5861DB0D2ED,Neo4j,neo4j.com,reachable,200,https://neo4j.com/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:39.857329+00:00
+GB-F5FB667D2702,WFP HungerMap,hungermap.wfp.org,reachable,200,https://hungermap.wfp.org/,text/html,HEAD,,2026-11-18T01:41:40.164697+00:00
+GB-F601BDCCDBF7,AidData/OECD CRS,oecd.org/dac,auth_required,403,https://oecd.org/dac,text/html; charset=utf-8,GET(stream),,2026-11-18T01:41:40.398166+00:00
+GB-F61842F9A48A,SFINCS,github.com/Deltares/SFINCS,reachable,200,https://github.com/Deltares/SFINCS,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:41.003384+00:00
+GB-F662E3597779,FIWARE,fiware.org,reachable,200,https://fiware.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:41.418815+00:00
+GB-F6822FA9D311,World Bank Population Estimates,data.worldbank.org,auth_required,403,https://data.worldbank.org/,text/html; charset=UTF-8,GET(stream),,2026-11-18T01:41:42.065295+00:00
+GB-F6C587CBB7C3,Google OR-Tools,developers.google.com/optimization,reachable,200,https://developers.google.com/optimization,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:42.667307+00:00
+GB-F6E684D22CC9,HDX,data.humdata.org,reachable,202,https://data.humdata.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:43.232013+00:00
+GB-F757A5519F0A,Diplometrics,dataverse.harvard.edu,reachable,202,https://dataverse.harvard.edu/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:43.261574+00:00
+GB-F75A8301D0AA,Sienna （ NREL ）,github.com/NREL-Sienna,reachable,200,https://github.com/NREL-Sienna,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:43.584839+00:00
+GB-F7B331A8F942,Dify,github.com/langgenius/dify,reachable,200,https://github.com/langgenius/dify,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:44.147465+00:00
+GB-F7D390C8EF90,OpenCPN,opencpn.org,reachable,200,https://opencpn.org/,text/html,HEAD,,2026-11-18T01:41:44.148477+00:00
+GB-F8224836BE11,Backtrader,github.com/mementum/backtrader,reachable,200,https://github.com/mementum/backtrader,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:44.418351+00:00
+GB-F830C8CE8735,SWAT/SWAT+,swat.tamu.edu,reachable,200,https://swat.tamu.edu/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:45.130361+00:00
+GB-F86F3819FC9F,Hugging Face Hub,huggingface.co,reachable,200,https://huggingface.co/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:45.290674+00:00
+GB-F95E5F6999F7,Zammad/Chatwoot,zammad.org,reachable,200,https://zammad.org/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:45.448992+00:00
+GB-F998F82160EF,GDACS,gdacs.org,reachable,200,https://gdacs.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:45.595055+00:00
+GB-FA85F00AAB94,MetaGPT,github.com/geekan/MetaGPT,reachable,200,https://github.com/FoundationAgents/MetaGPT,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:46.294366+00:00
+GB-FB42FB0427DC,open62541/OPC UA,open62541.org,reachable,200,https://open62541.org/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:46.844648+00:00
+GB-FB445E3CD40C,FinRL,github.com/AI4Finance-Foundation/FinRL,reachable,200,https://github.com/AI4Finance-Foundation/FinRL,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:47.384889+00:00
+GB-FB6ABCEF7A4F,USGS Earthquake API,earthquake.usgs.gov,reachable,200,https://earthquake.usgs.gov/,text/html; charset=UTF-8,HEAD,,2026-11-18T01:41:47.510693+00:00
+GB-FB852A4BB633,Mesa/NetLogo,mesa.readthedocs.io,reachable,200,https://mesa.readthedocs.io/latest/,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:47.589323+00:00
+GB-FB971D12B542,traffic,github.com/xoolive/traffic,reachable,200,https://github.com/xoolive/traffic,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:47.724791+00:00
+GB-FB98B9A60805,KoboToolbox/ODK,kobotoolbox.org,auth_required,403,https://www.kobotoolbox.org/,text/html,GET(stream),,2026-11-18T01:41:48.237705+00:00
+GB-FD010889C236,MATSim,matsim.org,reachable,200,https://matsim.org/,text/html,HEAD,,2026-11-18T01:41:48.288001+00:00
+GB-FD9A17EBBF73,Oasis LMF,github.com/OasisLMF/OasisLMF,reachable,200,https://github.com/OasisLMF/OasisLMF,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:48.319165+00:00
+GB-FE0F0E56815E,GS1/EPCIS,gs1.org,auth_required,403,https://www.gs1.org/,text/html,GET(stream),,2026-11-18T01:41:48.617259+00:00
+GB-FE18967663C1,AlphaFold/ESMFold/RFdiffusion,github.com/google-deepmind/alphafold,reachable,200,https://github.com/google-deepmind/alphafold,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:49.375267+00:00
+GB-FE966FFB4B04,ClimateLearn,github.com/aditya-grover/climate-learn,reachable,200,https://github.com/aditya-grover/climate-learn,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:49.518050+00:00
+GB-FEDC4C2A69CD,OSRM,github.com/Project-OSRM/osrm-backend,reachable,200,https://github.com/Project-OSRM/osrm-backend,text/html; charset=utf-8,HEAD,,2026-11-18T01:41:50.288542+00:00

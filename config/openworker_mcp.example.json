@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "global-brain-registry": {
+      "command": "C:\\\\PATH\\\\TO\\\\global-brain-v2\\\\.venv\\\\Scripts\\\\python.exe",
+      "args": ["-m", "mcp_servers.registry_server"],
+      "cwd": "C:\\\\PATH\\\\TO\\\\global-brain-v2"
+    },
+    "global-brain-sample-sources": {
+      "command": "C:\\\\PATH\\\\TO\\\\global-brain-v2\\\\.venv\\\\Scripts\\\\python.exe",
+      "args": ["-m", "mcp_servers.sample_sources_server"],
+      "cwd": "C:\\\\PATH\\\\TO\\\\global-brain-v2"
+    }
+  }
+}

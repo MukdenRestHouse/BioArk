@@ -1,0 +1,18 @@
+{
+  "servers": [
+    {
+      "id": "resource-registry",
+      "label": "资源注册 MCP",
+      "domain": "通用智能与数据底座",
+      "module": "mcp_servers.registry_server",
+      "enabled": true
+    },
+    {
+      "id": "sample-sources",
+      "label": "文献、临床与公共数据 MCP",
+      "domain": "科研与医学知识",
+      "module": "mcp_servers.sample_sources_server",
+      "enabled": true
+    }
+  ]
+}

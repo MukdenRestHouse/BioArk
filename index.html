@@ -1,0 +1,1863 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生命方舟 · BioArk</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/js/world.js"></script>
+<style>
+  :root{
+    --bg:#f7f8fa; --bg2:#ffffff; --panel:#ffffff; --panel2:#f4f5f7;
+    --line:#e4e7ec; --txt:#1f2329; --sub:#5a6472; --dim:#8b93a1;
+    --accent:#2563eb; --ok:#16a34a; --warn:#d97706; --danger:#dc2626;
+    --bubble:#eef1f6;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:var(--bg);
+    color:var(--txt); font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    height:100vh; overflow:hidden; -webkit-font-smoothing:antialiased;
+  }
+  .app{--right-width:340px;position:relative;display:grid;
+    grid-template-columns:250px minmax(0,1fr);grid-template-rows:54px minmax(0,1fr);
+    grid-template-areas:"brand header" "chat-sidebar right";
+    height:100vh;height:100dvh;gap:8px;padding:8px;}
+  .resize-handle{position:absolute;top:66px;bottom:10px;width:12px;z-index:15;transform:translateX(-50%);
+    display:flex;align-items:center;justify-content:center;cursor:col-resize;touch-action:none;color:var(--dim)}
+  .resize-handle.main-split{left:auto;right:calc(15px + var(--right-width));transform:translateX(50%)}
+  .resize-handle::after{content:"";height:42px;width:3px;border-radius:4px;background:var(--line);transition:.15s}
+  .resize-handle:hover::after,.resize-handle:focus-visible::after{height:64px;background:var(--accent)}
+  .resize-handle:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+  body.is-resizing,body.is-resizing *{cursor:col-resize!important;user-select:none!important}
+  /* ---------- brand ---------- */
+  .brand{grid-area:brand; background:transparent;border:0;border-radius:12px;
+    display:flex; align-items:center; gap:10px; padding:0 16px;}
+  .brand .logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#3b82f6,#06b6d4);
+    display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;}
+  .brand h1{font-size:15px; font-weight:600;}
+  .brand p{font-size:10px; color:var(--dim); letter-spacing:1px;}
+  /* ---------- header ---------- */
+  .header{grid-area:header;background:transparent;border:0;border-radius:12px;
+    display:flex; align-items:center; justify-content:space-between; padding:0 18px;}
+  .header .stats{display:none;gap:22px;}
+  .header .stat{text-align:left;}
+  .header .stat b{font-size:16px; color:var(--txt);}
+  .header .stat span{display:block; font-size:10px; color:var(--dim);}
+  .header .actions{display:flex;gap:8px;}
+  .header .actions button:not(#workspace-toggle-button){display:none}
+  .btn{background:var(--panel2); border:1px solid var(--line); color:var(--txt); padding:7px 14px;
+    border-radius:8px; font-size:12px; cursor:pointer; transition:.2s;}
+  .btn:hover{border-color:var(--accent); color:#fff;}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .btn.primary:hover{background:#1d4ed8; color:#fff;}
+  /* ---------- chat history ---------- */
+  .chat-sidebar{grid-area:chat-sidebar;display:flex;flex-direction:column;gap:12px;min-height:0;
+    padding:12px 8px;background:#fbfbfc;border:1px solid var(--line);border-radius:14px}
+  .chat-sidebar-head{display:flex;align-items:center;justify-content:space-between;padding:0 6px}
+  .chat-sidebar-head b{font-size:11px;color:var(--sub);letter-spacing:.5px}
+  .chat-sidebar-head .btn{padding:7px 10px}
+  .qwen-conversation-list{display:flex;flex-direction:column;gap:3px;overflow:auto;min-height:0}
+  .qwen-conversation-item{display:flex;align-items:center;gap:4px;width:100%;padding:8px 8px 8px 10px;
+    color:var(--sub);background:transparent;border:1px solid transparent;border-radius:8px;text-align:left;cursor:pointer}
+  .qwen-conversation-item:hover{background:rgba(59,130,246,.08);color:var(--txt)}
+  .qwen-conversation-item.active{color:var(--txt);background:rgba(59,130,246,.13);border-color:rgba(59,130,246,.24)}
+  .qwen-conversation-title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;
+    background:transparent;border:0;text-align:left;font:inherit;font-size:11px;cursor:pointer}
+  .qwen-conversation-delete{opacity:0;padding:2px 6px;color:var(--dim);background:transparent;border:0;border-radius:5px;cursor:pointer}
+  .qwen-conversation-item:hover .qwen-conversation-delete,.qwen-conversation-item.active .qwen-conversation-delete{opacity:1}
+  .qwen-conversation-delete:hover{color:#b42318;background:#fee2e2}
+  .chat-sidebar-footer{margin-top:auto;padding:8px 10px;border-top:1px solid var(--line);font-size:10px;color:var(--dim);line-height:1.6}
+  /* ---------- main map and live usage ---------- */
+  .main{grid-area:main; background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    position:relative; overflow:hidden;}
+  .main-header{height:52px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:0 14px;border-bottom:1px solid var(--line);position:relative;z-index:2}
+  .map-title b{font-size:14px;}
+  .map-title span{display:block;font-size:10px;color:var(--dim);margin-top:2px}
+  .map-controls{display:flex;align-items:center;gap:7px}
+  .map-controls select{max-width:180px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);
+    border-radius:7px;padding:7px;font-size:10px}
+  .main-view{height:calc(100% - 52px);position:relative}
+  .main-view[hidden]{display:none}
+  #map{width:100%;height:100%}
+  #activity-chart{width:100%;height:calc(100% - 112px)}
+  .legend{position:absolute; bottom:14px; right:16px; z-index:5; background:rgba(255,255,255,.92);
+    border:1px solid var(--line); border-radius:10px; padding:10px 14px; font-size:11px; color:var(--sub);}
+  .legend .bar{height:6px; width:160px; border-radius:4px; margin-top:6px;
+    background:linear-gradient(90deg,#1d4ed8,#3b82f6,#22d3ee,#fde047,#f97316,#ef4444);}
+  /* ---------- right panel ---------- */
+  .right{grid-area:right;display:flex;flex-direction:column;gap:10px;overflow:hidden;min-width:0;min-height:0}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px;}
+  .card h4{font-size:12px; color:var(--dim); letter-spacing:1px; margin-bottom:10px;}
+  .agent-head{display:flex; align-items:center; gap:12px;}
+  .agent-head .ico{width:44px;height:44px;border-radius:12px;font-size:22px;display:flex;
+    align-items:center;justify-content:center;background:var(--panel2);border:1px solid var(--line);}
+  .agent-head b{font-size:15px;}
+  .agent-head .tag{font-size:10px; color:var(--sub); margin-top:3px;}
+  .desc{font-size:11.5px; color:var(--sub); line-height:1.7; margin-top:10px;}
+  .kpis{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;}
+  .kpi{background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px;}
+  .kpi b{font-size:16px;}
+  .kpi span{display:block; font-size:10px; color:var(--dim); margin-top:2px;}
+  .chiprow{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;}
+  .chip{font-size:10.5px; padding:4px 9px; border-radius:20px; background:var(--panel2);
+    border:1px solid var(--line); color:#1d4ed8;}
+  .src{font-size:11px; color:var(--sub); line-height:1.9;}
+  .src a{color:#2563eb; text-decoration:none;}
+  .invoke-row{display:flex; gap:8px; margin-top:12px;}
+  .invoke-row .btn{flex:1; text-align:center;}
+  /* ---------- log ---------- */
+  .log{grid-area:log; background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:12px 16px; overflow-y:auto; max-height:300px; min-height:120px; font-family:Consolas,monospace; font-size:11.5px;}
+  .log .ln{margin-bottom:5px; color:var(--sub); white-space:pre-wrap;}
+  .log .t{color:var(--dim);} .log .ok{color:var(--ok);} .log .ac{color:#2563eb;} .log .wn{color:var(--warn);}
+  /* ---------- architecture overlay ---------- */
+  .overlay{position:fixed; inset:0; background:rgba(5,10,22,.72); z-index:50; display:none;
+    align-items:center; justify-content:center; backdrop-filter:blur(4px);}
+  .overlay.show{display:flex;}
+  .arch{width:min(920px,92vw); max-height:86vh; overflow-y:auto; background:var(--bg2);
+    border:1px solid var(--line); border-radius:16px; padding:26px;}
+  .arch h2{font-size:18px; margin-bottom:6px;}
+  .arch p.sub{font-size:12px; color:var(--sub); margin-bottom:18px;}
+  .arch h5{font-size:13px; margin:16px 0 8px; color:#1d4ed8;}
+  .arch table{width:100%; border-collapse:collapse; font-size:11.5px;}
+  .arch th,.arch td{border:1px solid var(--line); padding:7px 10px; text-align:left; color:var(--sub);}
+  .arch th{color:var(--txt); background:var(--panel2);}
+  .arch td code{color:#1d4ed8; font-family:Consolas,monospace;}
+  .arch .close{float:right; cursor:pointer; color:var(--dim); font-size:20px;}
+  .util-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+  .util-kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .util-kpi b{font-size:19px;display:block}.util-kpi span{font-size:10px;color:var(--sub)}
+  .util-bars{display:flex;height:14px;border-radius:8px;overflow:hidden;margin:6px 0 14px}
+  .util-bar{height:100%}
+  .util-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .util-table{width:100%;border-collapse:collapse;font-size:11px}
+  .util-table th,.util-table td{border:1px solid var(--line);padding:6px 8px;text-align:left;color:var(--sub)}
+  .util-table th{color:var(--txt);background:var(--panel2)}
+  .util-note{font-size:11px;color:var(--sub);line-height:1.6;margin-top:10px}
+  .util-search{display:flex;gap:8px;margin:10px 0}
+  .util-search input{flex:1;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:8px}
+  @media(max-width:760px){.util-kpis{grid-template-columns:repeat(2,1fr)}.util-grid{grid-template-columns:1fr}}
+  .audit-panel{width:min(1180px,96vw)}
+  .audit-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0}
+  .audit-kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .audit-kpi b{font-size:19px;display:block}.audit-kpi span{font-size:10px;color:var(--sub)}
+  .audit-bars{display:flex;height:12px;border-radius:8px;overflow:hidden;background:var(--panel);margin:10px 0 16px}
+  .audit-bar{height:100%}.audit-controls{display:flex;gap:8px;align-items:center;margin:12px 0;color:var(--sub);font-size:11px}
+  .audit-controls input,.audit-controls select{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:8px}
+  .audit-controls input{flex:1}.audit-table-wrap{max-height:42vh;overflow:auto}.audit-table{font-size:11px}
+  .audit-table th{position:sticky;top:0;z-index:1}.audit-table a{color:#2563eb}
+  .status-pill{display:inline-block;border-radius:12px;padding:3px 7px;background:var(--panel2);white-space:nowrap}
+  .audit-note{margin-top:12px}
+  .activity-summary{display:flex;gap:8px;margin:12px 16px}
+  .activity-kpi{background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-width:92px}
+  .activity-kpi b{font-size:15px}.activity-kpi span{display:block;color:var(--dim);font-size:10px;margin-top:2px}
+  .activity-note{font-size:10px;color:var(--dim);padding:0 16px 10px}
+  .qwen-chat{border:0;border-radius:0;background:transparent;
+    padding:24px max(18px,calc((100% - 820px)/2)) 8px;max-height:none;overflow:auto;
+    display:flex;flex:1;flex-direction:column;gap:20px;min-height:0;scroll-behavior:smooth}
+  .qwen-conversation-bar{display:flex;gap:7px;align-items:center;margin:-3px 0 2px}
+  .qwen-conversation-bar select{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px;font-size:11px}
+  .qwen-conversation-bar .btn{padding:6px 9px;white-space:nowrap}
+  .qwen-progress{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid #dbe6fb;border-radius:9px;background:#f2f7ff;font-size:11px;color:#24509a;line-height:1.5}
+  .qwen-progress[hidden]{display:none}
+  .qwen-progress-dot{width:7px;height:7px;margin-top:4px;flex:none;border-radius:50%;background:#3b82f6;animation:qwen-pulse 1.2s ease-in-out infinite}
+  @keyframes qwen-pulse{50%{opacity:.3;transform:scale(.75)}}
+  .qwen-progress-detail{display:block;color:var(--dim);margin-top:2px;word-break:break-word}
+  .qwen-message{display:flex;flex-direction:column;width:100%;font-size:15px;line-height:1.78;word-break:break-word}
+  .qwen-message.user{align-items:flex-end}
+  .qwen-message.user .qwen-text{max-width:78%;white-space:pre-wrap;background:var(--bubble);color:var(--txt);
+    padding:10px 14px;border-radius:16px 16px 4px 16px}
+  .qwen-message.assistant{flex-direction:row;align-items:flex-start;gap:10px}
+  .qwen-message.assistant .qwen-body{flex:1;min-width:0}
+  .qwen-message.assistant .qwen-text{white-space:pre-wrap;color:var(--txt);font-size:15px;line-height:1.8}
+  .qwen-message.error{color:#b42318;background:#fef3f2;border:1px solid #fbd5d0;border-radius:10px;padding:10px 12px;font-size:13px}
+  .qwen-avatar{width:28px;height:28px;flex:none;margin-top:2px;border-radius:9px;display:grid;place-items:center;
+    background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;font-size:12px;font-weight:700}
+  .qwen-meta{margin-top:7px;font-size:11px;color:var(--dim);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .qwen-message.user .qwen-meta{justify-content:flex-end}
+  .qwen-meta-dot{width:3px;height:3px;border-radius:50%;background:#c9ced6}
+  .qwen-text.streaming::after{content:"";display:inline-block;width:2px;height:1em;margin-left:3px;
+    vertical-align:-2px;background:var(--accent);animation:qwen-caret 1s steps(1) infinite}
+  @keyframes qwen-caret{50%{opacity:0}}
+  .qwen-tools{font-size:11px;color:#15803d;margin-top:6px;line-height:1.6}
+  .qwen-input{width:100%;min-height:46px;max-height:200px;resize:none;background:transparent;border:0;
+    color:var(--txt);padding:2px 2px;font-family:inherit;font-size:14px;line-height:1.6;outline:none}
+  .qwen-input::placeholder{color:#9aa2ae}
+  .qwen-composer{width:100%;max-width:820px;margin:0 auto;padding:12px 0 2px}
+  .qwen-composer-box{display:flex;flex-direction:column;gap:5px;background:#fff;border:1px solid var(--line);
+    border-radius:16px;padding:10px 12px 8px;box-shadow:0 4px 16px rgba(16,24,40,.05);transition:border-color .15s,box-shadow .15s}
+  .qwen-composer-box:focus-within{border-color:#c3d4f2;box-shadow:0 0 0 3px rgba(37,99,235,.07),0 4px 16px rgba(16,24,40,.05)}
+  .qwen-composer-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .qwen-model-info{font-size:11px;color:var(--dim);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qwen-send-btn{width:30px;height:30px;flex:none;border:0;border-radius:9px;background:var(--accent);color:#fff;
+    font-size:15px;line-height:1;display:grid;place-items:center;cursor:pointer;transition:.15s}
+  .qwen-send-btn:hover:not(:disabled){background:#1d4ed8}
+  .qwen-send-btn:disabled{background:#c9d3e3;cursor:not-allowed}
+  .qwen-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .qwen-head h4{margin-bottom:0}
+  .qwen-head-actions{display:flex;align-items:center;gap:8px}
+  .qwen-fullscreen-button{white-space:nowrap;padding:5px 9px}
+  .qwen-card:fullscreen{width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;border:0;border-radius:0;
+    padding:clamp(16px,3vw,36px);display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+  .qwen-card:fullscreen .qwen-chat{flex:1;min-height:0;max-height:none}
+  .qwen-card:fullscreen .qwen-conversation-bar{max-width:820px;margin:0 auto}
+  .qwen-card:fullscreen .qwen-input{min-height:110px}
+  .qwen-head span{font-size:10px;color:var(--dim)}
+  .qwen-card{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 22px 16px;background:#fff;
+    border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .qwen-card h4{font-size:14px;color:var(--txt);letter-spacing:0;margin:0}
+  .qwen-status{font-size:10px;border:1px solid var(--line);border-radius:14px;padding:4px 9px;color:var(--warn);background:#fff}
+  .qwen-status.ok{color:#15803d;border-color:#cdebd8;background:#f3fbf6}
+  .qwen-status.error{color:#b42318;border-color:#f7cfc9;background:#fef5f4}
+  .agent-architecture{padding:7px 0 8px;border-bottom:1px solid var(--line)}
+  .agent-master{font-size:11px;font-weight:650;color:var(--accent)}
+  .agent-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 8px;margin-top:6px}
+  .agent-roster-item{min-width:0;font-size:10px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qwen-agents{font-size:11px;color:#2f5aa8;margin-top:6px;line-height:1.6}
+  .qwen-send-row{display:none}
+  .qwen-composer .mcp-label{display:none}
+  .qwen-head{min-height:54px;padding:0 0 8px;border-bottom:1px solid var(--line)}
+  .qwen-head-actions .qwen-fullscreen-button{display:none}
+  .qwen-status{font-size:10px}
+  .qwen-error-detail{font-size:11px;line-height:1.5;color:#b42318;margin-top:8px;white-space:pre-wrap}
+  .mcp-domain-state{color:var(--dim);font-size:9px;margin-top:4px}
+  .header-title{font-size:13px;font-weight:600;color:var(--txt)}
+  .app:not(.workspace-mode) .main,.app:not(.workspace-mode) .resize-handle{display:none}
+  .app:not(.workspace-mode) .qwen-conversation-bar{display:none}
+  .app:not(.workspace-mode) .right>.card:not(.qwen-card){display:none}
+  .app.workspace-mode{grid-template-columns:minmax(300px,1fr) minmax(260px,var(--right-width));
+    grid-template-rows:56px minmax(0,1fr);grid-template-areas:"brand header" "main right";gap:10px;padding:10px}
+  body.workspace-mode{height:auto;min-height:100vh;overflow:auto}
+  .workspace-mode .chat-sidebar,.workspace-mode .header-title{display:none}
+  .workspace-mode .main,.workspace-mode .resize-handle{display:block}
+  .workspace-mode .header .stats{display:flex}
+  .workspace-mode .header .actions button{display:inline-flex}
+  .workspace-mode .right{overflow-y:auto}
+  .workspace-mode .right>.card:not(.qwen-card){display:block}
+  .workspace-mode .qwen-card{flex:0 0 auto;display:block;min-height:0;padding:14px;border:1px solid var(--line);
+    border-radius:14px;background:var(--panel);box-shadow:0 1px 3px rgba(16,24,40,.05)}
+  .workspace-mode .qwen-card h4{font-size:14px;color:var(--txt)}
+  .workspace-mode .qwen-head-actions .qwen-fullscreen-button{display:inline-flex}
+  .workspace-mode .qwen-conversation-bar select{display:block}
+  .workspace-mode .qwen-card .qwen-chat{flex:none;min-height:130px;max-height:210px;border:1px solid var(--line);
+    border-radius:10px;background:#fafbfc;padding:10px;gap:12px}
+  .workspace-mode .qwen-message{font-size:11px;line-height:1.6}
+  .workspace-mode .qwen-message.user .qwen-text{max-width:92%;padding:7px 10px}
+  .workspace-mode .qwen-message.assistant .qwen-text{font-size:11px}
+  .workspace-mode .qwen-avatar{width:20px;height:20px;border-radius:6px;font-size:9px}
+  .workspace-mode .qwen-meta{font-size:9px;margin-top:4px}
+  .workspace-mode .qwen-tools,.workspace-mode .qwen-agents{font-size:10px}
+  .workspace-mode .qwen-card .qwen-input{min-height:60px;font-size:12px}
+  .workspace-mode .qwen-composer{width:auto;max-width:none;padding:8px 0 0}
+  .workspace-mode .qwen-composer-box{border-radius:12px;padding:8px 10px 6px}
+  .workspace-mode .qwen-model-info{font-size:10px}
+  .workspace-mode .qwen-conversation-bar{margin:-3px 0 8px}
+  .workspace-mode .qwen-conversation-bar select{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);
+    border-radius:7px;color:var(--txt);padding:7px;font-size:11px}
+  .workspace-mode .qwen-conversation-list{display:none}
+  .workspace-mode .qwen-conversation-bar .btn{display:inline-flex}
+  @media(max-width:1100px){
+    .app.workspace-mode{height:auto;min-height:100vh;grid-template-columns:minmax(0,1fr);
+      grid-template-rows:auto auto minmax(420px,55vh) auto;grid-template-areas:"brand" "header" "main" "right";gap:8px}
+    .workspace-mode .header{flex-wrap:wrap;gap:8px;padding:10px 12px}
+    .workspace-mode .header .stats{gap:14px;flex-wrap:wrap}
+    .workspace-mode .header .actions{flex-wrap:wrap;justify-content:flex-end}
+    .workspace-mode .main{min-height:420px}
+    .workspace-mode .right{display:grid;grid-template-columns:1fr 1fr;align-items:start;overflow:visible}
+    .workspace-mode .qwen-card{grid-column:1/-1}
+    .workspace-mode .resize-handle{display:none}
+  }
+  @media(max-width:600px){
+    .app:not(.workspace-mode){grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,1fr) auto;
+      grid-template-areas:"brand" "right" "chat-sidebar";gap:4px;padding:5px}
+    .app:not(.workspace-mode) .brand{padding:0 8px}
+    .app:not(.workspace-mode) .brand .logo{width:28px;height:28px}
+    .app:not(.workspace-mode) .header{position:absolute;top:7px;right:5px;z-index:2;padding:0 4px}
+    .app:not(.workspace-mode) .header .actions button:not(#workspace-toggle-button){display:none}
+    .app:not(.workspace-mode) .chat-sidebar{max-height:118px}
+    .app:not(.workspace-mode) .qwen-card{padding:0 8px 8px}
+    .app:not(.workspace-mode) .qwen-chat{padding:12px 4px}
+    .app:not(.workspace-mode) .qwen-message{font-size:13px}
+    .app.workspace-mode{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(420px,55vh) auto;
+      grid-template-areas:"brand" "header" "main" "right"}
+    .workspace-mode .header{align-items:flex-start}
+    .workspace-mode .header .stats{width:100%;justify-content:space-between}
+    .workspace-mode .header .actions{justify-content:flex-start}
+    .workspace-mode .header .actions .btn{flex:1}
+    .workspace-mode .right{grid-template-columns:1fr}
+  }
+  .app.workspace-mode{display:none}
+  .cockpit-shell{display:none;position:fixed;inset:0;z-index:40;grid-template-columns:228px minmax(0,1fr);
+    background:#f3f6fb;color:#17233b;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+  body.workspace-mode #workspace-dashboard{display:grid}
+  .cockpit-sidebar{display:flex;flex-direction:column;min-height:0;padding:20px 14px;background:#fbfbfc;color:var(--sub);border-right:1px solid var(--line)}
+  .cockpit-brand{display:flex;align-items:center;gap:10px;padding:2px 8px 22px;border-bottom:1px solid var(--line)}
+  .cockpit-logo{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;
+    background:linear-gradient(135deg,#2378ed,#22b8b2);color:white;font-weight:800;font-size:17px}
+  .cockpit-brand b{display:block;color:var(--txt);font-size:13px}.cockpit-brand span{display:block;color:var(--dim);font-size:9px;letter-spacing:1.2px;margin-top:3px}
+  .cockpit-nav-title{margin:19px 9px 8px;color:var(--dim);font-size:9px;letter-spacing:1.3px}
+  .cockpit-nav{display:flex;flex-direction:column;gap:3px;overflow:auto}
+  .cockpit-nav-icon{width:18px;text-align:center;font-size:14px}
+  .cockpit-nav-item{display:flex;align-items:center;gap:9px;width:100%;min-width:0;padding:9px 10px;border:1px solid transparent;
+    border-radius:8px;background:transparent;color:var(--sub);font:inherit;font-size:11px;text-align:left;cursor:pointer;transition:.15s}
+  .cockpit-nav-item:hover{background:#f0f2f6;color:var(--txt)}
+  .cockpit-nav-item.active{background:#eaf1ff;border-color:#d6e2fb;color:#1d4ed8}
+  .cockpit-nav-item:focus-visible{outline:2px solid #78a8ff;outline-offset:2px}
+  .cockpit-sidebar-foot{margin-top:auto;padding:12px 9px 0;border-top:1px solid var(--line);color:var(--dim);font-size:9px;line-height:1.7}
+  .cockpit-sidebar-foot strong{display:block;color:var(--sub);font-weight:600}
+  .cockpit-main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+  .cockpit-topbar{height:62px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:0 23px;background:#fff;border-bottom:1px solid #e6ebf3}
+  .cockpit-breadcrumb{font-size:10px;color:#8591a5}.cockpit-breadcrumb b{color:#24344f;font-size:12px}
+  .cockpit-actions{display:flex;align-items:center;gap:8px}
+  .cockpit-actions select{height:32px;padding:0 9px;border:1px solid #dfe6f0;border-radius:7px;background:#fff;color:#40516c;font-size:10px}
+  .cockpit-actions .btn{padding:7px 11px;background:white;border-color:#dfe6f0;color:#40516c;font-size:10px}
+  .cockpit-actions .btn:hover{border-color:#5b8ee7;color:#2469de}
+  .cockpit-page{width:100%;max-width:1760px;margin:0 auto;padding:18px 22px 24px;overflow:auto}
+  .cockpit-page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px}
+  .cockpit-page-head h1{font-size:19px;letter-spacing:.1px;color:#182844}
+  .cockpit-page-head p{margin-top:5px;color:#8591a5;font-size:10px}
+  .cockpit-sync{display:flex;align-items:center;gap:6px;color:#8995a8;font-size:9px}
+  .cockpit-sync-dot{width:7px;height:7px;border-radius:50%;background:#21a67a}
+  .cockpit-sync.error .cockpit-sync-dot{background:#dc6464}
+  .cockpit-card{min-width:0;background:#fff;border:1px solid #e8edf4;border-radius:10px;box-shadow:0 2px 8px rgba(30,53,86,.035)}
+  .cockpit-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+  .cockpit-panel{min-width:0;padding:13px 14px}
+  .cockpit-map-panel{grid-column:span 12}
+  .cockpit-data-section{grid-column:span 12;min-width:0}
+  .cockpit-data-section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:6px 0 2px}
+  .cockpit-data-section-head h2{color:#24344f;font-size:14px}
+  .cockpit-data-section-head p{margin-top:4px;color:#8995a6;font-size:10px}
+  .cockpit-data-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}
+  .cockpit-data-card{min-height:250px;padding:12px}
+  .cockpit-data-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .cockpit-data-card-head h3{color:#293a55;font-size:11px;font-weight:650}
+  .cockpit-data-card-head p{margin-top:4px;color:#96a1b1;font-size:9px}
+  .cockpit-data-map-link{flex:none;padding:4px 7px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#55739e;font-size:9px;cursor:pointer}
+  .cockpit-data-map-link:hover{border-color:#5b8ee7;color:#2469de}
+  .cockpit-data-chart{width:100%;height:174px}
+  .cockpit-data-source{padding-top:6px;border-top:1px solid #f0f2f6;color:#8995a6;font-size:9px}
+  .cockpit-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:7px}
+  .cockpit-panel-head h2{color:#293a55;font-size:12px;font-weight:650}
+  .cockpit-panel-head p{margin-top:4px;color:#96a1b1;font-size:9px}
+  .cockpit-panel-head select{max-width:235px;height:29px;padding:0 8px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#516078;font-size:9px}
+  .cockpit-map-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+  .cockpit-map-hint{color:#8995a6;font-size:9px}
+  .cockpit-map-reset{padding:5px 8px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#55739e;font-size:9px;cursor:pointer}
+  .cockpit-map-reset:hover{border-color:#5b8ee7;color:#2469de}
+  .cockpit-panel-tag{padding:4px 7px;border-radius:12px;background:#f0f5ff;color:#4b78c2;font-size:9px;white-space:nowrap}
+  .cockpit-chart{width:100%;height:195px}
+  .cockpit-map-chart{height:clamp(320px,44vh,480px);cursor:grab}
+  .cockpit-map-chart:active{cursor:grabbing}
+  .cockpit-source-line{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px;border-top:1px solid #f0f2f6;color:#8995a6;font-size:9px}
+  .cockpit-source-line a{color:#3976d4;text-decoration:none}
+  .cockpit-empty{display:flex;height:100%;min-height:140px;align-items:center;justify-content:center;padding:20px;color:#8e9bad;font-size:10px;text-align:center;line-height:1.7}
+  .cockpit-error{color:#b45353}
+  @media(max-width:1200px){
+    .cockpit-shell{grid-template-columns:196px minmax(0,1fr)}
+    .cockpit-page{padding:14px}
+    .cockpit-data-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(max-width:850px){
+    .cockpit-shell{grid-template-columns:64px minmax(0,1fr)}
+    .cockpit-sidebar{padding:13px 7px}
+    .cockpit-brand{justify-content:center;padding:0 0 16px}.cockpit-brand>div:last-child,.cockpit-nav-title,.cockpit-nav-item .cockpit-nav-label{display:none}
+    .cockpit-nav-item{justify-content:center;padding:10px 4px}.cockpit-nav-icon{font-size:16px}
+    .cockpit-map-panel{grid-column:span 12}
+    .cockpit-topbar{padding:0 12px}.cockpit-page-head h1{font-size:16px}
+  }
+  @media(max-width:520px){
+    .cockpit-shell{grid-template-columns:50px minmax(0,1fr)}
+    .cockpit-page{padding:11px 9px}
+    .cockpit-topbar{height:auto;min-height:58px;align-items:flex-start;padding:10px}
+    .cockpit-actions{flex-wrap:wrap;justify-content:flex-end}
+    .cockpit-actions select{max-width:105px}
+    .cockpit-page-head{align-items:flex-start}
+    .cockpit-sync{max-width:100px;text-align:right}
+    .cockpit-panel{padding:11px}
+    .cockpit-panel-head select{max-width:145px}
+    .cockpit-map-chart{height:320px}
+    .cockpit-data-grid{grid-template-columns:minmax(0,1fr)}
+  }
+  ::-webkit-scrollbar{width:6px;height:6px} ::-webkit-scrollbar-thumb{background:#d3d8e0;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 品牌 -->
+  <div class="brand">
+    <div class="logo">B</div>
+    <div><h1>生命方舟</h1><p>BIOARK</p></div>
+  </div>
+
+  <!-- 顶栏 -->
+  <div class="header">
+    <div class="header-title">BioArk</div>
+    <div class="stats">
+      <div class="stat"><b id="st-online">0</b><span>已探测 MCP</span></div>
+      <div class="stat"><b id="st-calls">0</b><span>本地网关调用</span></div>
+      <div class="stat"><b id="clock">--:--:--</b><span>UTC+8</span></div>
+    </div>
+    <div class="actions">
+            <button class="btn" onclick="showArch()">当前运行链路</button>
+      <button class="btn" onclick="showResourceUtil()">资源利用 · 619</button>
+      <button class="btn" onclick="showResourceAudit()">资源接入实况 · 619</button>
+      <button class="btn" onclick="refreshDashboard()">刷新实况</button>
+      <button class="btn" id="workspace-toggle-button" type="button" onclick="toggleWorkspaceView()">资源工作台</button>
+    </div>
+  </div>
+
+  <aside class="chat-sidebar" aria-label="聊天记录">
+    <div class="chat-sidebar-head">
+      <b>对话</b>
+      <button class="btn" id="qwen-new-chat-button" type="button" onclick="createQwenConversation()">＋ 新对话</button>
+    </div>
+    <div class="qwen-conversation-list" id="qwen-conversation-list" role="list"></div>
+    <!-- <div class="chat-sidebar-footer">
+      <button class="btn" type="button" style="width:100%" onclick="toggleWorkspaceView()">打开资源与监控工作台</button>
+    </div> -->
+  </aside>
+
+  <!-- 默认保留原始全球地图；实时调用图表作为可切换视图 -->
+  <div class="main">
+    <div class="main-header">
+      <div class="map-title"><b id="map-t">全球国家与组织分布</b><span id="map-s">国家节点 · 演示数据</span></div>
+      <div class="map-controls">
+        <select id="map-theme" aria-label="地图主题" onchange="selectMapTheme(this.value)"></select>
+        <button class="btn" id="main-view-toggle" type="button" onclick="toggleMainView()">查看 MCP 调用实况</button>
+      </div>
+    </div>
+    <div class="main-view" id="world-map-view">
+      <div id="map"></div>
+      <div class="legend"><span id="legend-t">国家权重</span><div class="bar"></div></div>
+    </div>
+    <div class="main-view" id="activity-view" hidden>
+      <div id="activity-chart"></div>
+      <div class="activity-summary">
+        <div class="activity-kpi"><b id="activity-total">0</b><span>实际调用</span></div>
+        <div class="activity-kpi"><b id="activity-success">0</b><span>成功</span></div>
+        <div class="activity-kpi"><b id="activity-failed">0</b><span>失败</span></div>
+      </div>
+      <div class="activity-note" id="activity-note" hidden></div>
+    </div>
+  </div>
+
+  <!-- BioArk 对话与工作台详情 -->
+  <div class="right">
+    <div class="card qwen-card">
+      <div class="qwen-head">
+        <h4 id="qwen-active-title">新对话</h4>
+        <div class="qwen-head-actions">
+          <span class="qwen-status" id="qwen-connection-status">正在连接 BioArk…</span>
+          <button class="btn qwen-fullscreen-button" id="qwen-fullscreen-button" type="button"
+            aria-label="全屏显示 BioArk 对话" aria-pressed="false" onclick="toggleQwenFullscreen()">⛶ 全屏</button>
+        </div>
+      </div>
+      <div class="qwen-conversation-bar">
+        <select id="qwen-conversation-select" aria-label="选择聊天记录" onchange="switchQwenConversation(this.value)"></select>
+        <button class="btn" id="qwen-delete-chat-button" type="button" onclick="deleteQwenConversation()">删除对话</button>
+      </div>
+      <div class="qwen-chat" id="qwen-chat" aria-live="polite">
+        <div class="qwen-message assistant">
+          <div class="qwen-avatar" aria-hidden="true">B</div>
+          <div class="qwen-body"><div class="qwen-text">你好，我是 BioArk。可以问我生命科学、医药产业、金融市场的问题，也可以让我检索最新资料。</div></div>
+        </div>
+      </div>
+      <div class="qwen-progress" id="qwen-progress" role="status" aria-live="polite" hidden>
+        <span class="qwen-progress-dot" aria-hidden="true"></span>
+        <span><b id="qwen-progress-stage"></b><span class="qwen-progress-detail" id="qwen-progress-detail"></span></span>
+      </div>
+      <div class="qwen-composer">
+        <div class="qwen-composer-box">
+          <label class="mcp-label" for="qwen-input">发送消息给 BioArk</label>
+          <textarea class="qwen-input" id="qwen-input" rows="1" placeholder="给 BioArk 发消息，Enter 发送，Shift + Enter 换行"></textarea>
+          <div class="qwen-composer-foot">
+            <span class="qwen-model-info" id="qwen-model-info">Ollama · 正在读取模型</span>
+            <button class="qwen-send-btn" id="qwen-send-button" type="button" onclick="sendQwenMessage()"
+              aria-label="发送消息" title="发送">↑</button>
+          </div>
+        </div>
+        <div class="qwen-error-detail" id="qwen-error-detail" hidden></div>
+      </div>
+    </div>
+    <div class="card"><h4>最近真实 MCP 调用</h4><div id="log" class="log"></div></div>
+  </div>
+  <div class="resize-handle main-split" role="separator" aria-label="调整地图与 Qwen 面板宽度"
+    aria-orientation="vertical" aria-valuemin="260" aria-valuemax="540" aria-valuenow="340"
+    aria-controls="qwen-input" title="拖动调整 Qwen 面板宽度" tabindex="0" data-resize="right"></div>
+</div>
+
+<section class="cockpit-shell" id="workspace-dashboard" aria-label="全球资源数据驾驶舱">
+  <aside class="cockpit-sidebar">
+    <div class="cockpit-brand">
+      <div class="cockpit-logo">B</div>
+      <div><b>生命方舟</b><span>BIOARK</span></div>
+    </div>
+    <div class="cockpit-nav-title">情报导航</div>
+    <div class="cockpit-nav" id="cockpit-domain-nav" role="list" aria-label="资源领域"></div>
+  </aside>
+  <div class="cockpit-main">
+    <header class="cockpit-topbar">
+      <div class="cockpit-breadcrumb">数据驾驶舱&nbsp; / &nbsp;<b id="cockpit-breadcrumb-domain">全球健康与生物医药态势</b></div>
+      <div class="cockpit-actions">
+        <button class="btn" type="button" id="cockpit-refresh" onclick="refreshCockpit()">↻ 刷新数据</button>
+        <button class="btn" type="button" onclick="toggleWorkspaceView()">返回 BioArk</button>
+      </div>
+    </header>
+    <main class="cockpit-page">
+      <div class="cockpit-page-head">
+        <div>
+          <h1 id="cockpit-page-title">全球健康与生物医药态势</h1>
+          <p id="cockpit-page-subtitle">世界银行公开统计；数据为各国最新可用年份，不代表实时监测。</p>
+        </div>
+        <div class="cockpit-sync" id="cockpit-sync"><span class="cockpit-sync-dot"></span><span id="cockpit-sync-label">等待同步</span></div>
+      </div>
+      <section class="cockpit-grid">
+        <article class="cockpit-card cockpit-panel cockpit-map-panel">
+          <div class="cockpit-panel-head">
+            <div><h2 id="cockpit-map-title">全球人均卫生支出</h2><p id="cockpit-map-subtitle">拖动地图平移，滚轮缩放</p></div>
+            <div class="cockpit-map-tools">
+              <span class="cockpit-map-hint">拖动平移 · 滚轮缩放</span>
+              <button class="cockpit-map-reset" id="cockpit-map-reset" type="button" onclick="resetCockpitMap()">重置地图</button>
+              <select id="cockpit-indicator" aria-label="选择数据指标" onchange="loadCockpitIndicator(this.value)">
+                <option value="SH.XPD.CHEX.PC.CD">人均卫生支出（美元/人）</option>
+              </select>
+            </div>
+          </div>
+          <div id="cockpit-map" class="cockpit-chart cockpit-map-chart"><div class="cockpit-empty">正在从 World Bank MCP 获取指标数据…</div></div>
+          <div class="cockpit-source-line"><span id="cockpit-map-source">来源：World Bank Open Data · 公开统计，不代表实时监测</span><a id="cockpit-map-source-link" href="https://data.worldbank.org/" target="_blank" rel="noopener noreferrer">查看来源 ↗</a></div>
+        </article>
+        <section class="cockpit-data-section" aria-labelledby="cockpit-data-heading">
+          <div class="cockpit-data-section-head">
+            <div><h2 id="cockpit-data-heading">全球关键数据</h2><p id="cockpit-data-description">点击“地图查看”可在世界地图中查看该指标</p></div>
+          </div>
+          <div class="cockpit-data-grid" id="cockpit-data-grid"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+</section>
+
+<!-- 资源利用总览：619 条原表资源的分类、接入等级、能力域与规划 MCP。 -->
+<div class="overlay" id="resource-util-overlay">
+  <div class="arch" style="width:min(1120px,96vw)">
+    <span class="close" onclick="hideResourceUtil()">✕</span>
+    <h2>619 项资源利用总览</h2>
+    <p class="sub">原表资源按证据自动分类分级，可检索、可诊断、可规划下一步。目录登记不等于 API 接通。</p>
+    <div class="util-kpis" id="util-kpis"></div>
+    <div class="util-bars" id="util-bars"></div>
+    <h5>按接入等级分布</h5>
+    <table class="util-table" id="util-grade-table"><tbody></tbody></table>
+    <h5>自然语言找资源</h5>
+    <div class="util-search">
+      <input id="util-search-input" placeholder="例如：全球地震监测 API / 药物分子对接 / 气候指数遥感" onkeydown="if(event.key==='Enter')searchUtilityResources()">
+      <button class="btn primary" type="button" onclick="searchUtilityResources()">查找</button>
+    </div>
+    <div id="util-search-results" class="util-note">输入任务描述后，从 619 条目录中按相关性与可用性排序推荐。</div>
+    <div class="util-grid" style="margin-top:14px">
+      <section>
+        <h5>12 个健康业务能力域</h5>
+        <div style="max-height:230px;overflow:auto"><table class="util-table" id="util-cap-table"><tbody></tbody></table></div>
+      </section>
+      <section>
+        <h5>资源映射表中的 16 个规划 MCP Server</h5>
+        <div style="max-height:230px;overflow:auto"><table class="util-table" id="util-mcp-table"><tbody></tbody></table></div>
+      </section>
+    </div>
+    <p class="util-note">分级口径：L3 已映射真实工具；L2 网络 API 候选需核验端点并人工批准；L1 可安装库/模型；L0 仅作目录与能力映射参考。自动分类依据原表字段，需人工复核。</p>
+    <div style="margin-top:12px"><button class="btn" type="button" onclick="refreshResourceUtil()">刷新数据</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="resource-audit-overlay"><div class="arch audit-panel">
+  <span class="close" onclick="hideResourceAudit()">✕</span>
+  <h2>资源接入实况｜619 条链接逐项审计</h2>
+  <p class="sub">检查时间：2026-11-12 · HTTP 可达性不代表 API 语义、数据质量或许可已验证。</p>
+  <div class="audit-kpis" id="audit-kpis"></div><div class="audit-bars" id="audit-bars"></div>
+  <div class="audit-controls"><input id="audit-search" placeholder="搜索资源、领域或 MCP" oninput="renderAuditRows()"><select id="audit-status" onchange="renderAuditRows()"><option value="">全部状态</option></select><span id="audit-count"></span></div>
+  <div class="audit-table-wrap"><table class="audit-table"><thead><tr><th>资源</th><th>领域 / MCP</th><th>优先级</th><th>检查结果</th><th>HTTP</th><th>链接</th></tr></thead><tbody id="audit-tbody"></tbody></table></div>
+  <p class="sub audit-note">429 条可达；145 条请求错误（以代理/网络错误为主，待复查）；30 条权限拦截；11 条未找到；4 条服务器错误/其他客户端错误/限流。详见 reports/resource_url_audit.csv。</p>
+</div></div>
+<script src="reports/resource_audit_data.js"></script>
+
+<!-- 架构说明浮层 -->
+<div class="overlay" id="overlay">
+  <div class="arch">
+    <span class="close" onclick="hideArch()">✕</span>
+    <h2>当前运行链路</h2>
+    <p class="sub">此页面只把经本地 MCP 网关发生的调用计为运行实况，不把资源登记或静态数据冒充成已接入能力。</p>
+
+    <h5>① 已实现组件</h5>
+    <table>
+      <tr><th>层</th><th>职责</th><th>当前实现</th></tr>
+      <tr><td>前端</td><td>展示情报领域导航、公开健康指标和本地 MCP 调用情况</td><td><code>index.html</code> + <code>ECharts</code></td></tr>
+      <tr><td>本地网关</td><td>提供同源 HTTP API，启动 allow-list 中的 stdio MCP 服务并记录调用状态</td><td><code>web_gateway.py</code>，仅监听 <code>127.0.0.1</code></td></tr>
+      <tr><td>本地模型</td><td>按需选择已发现的 MCP 工具并回传工具结果</td><td><code>Ollama / Qwen</code>，默认 <code>qwen3.5:9b</code></td></tr>
+      <tr><td>MCP 工具</td><td>按已配置业务能力域暴露资源检索和少量真实外部数据查询</td><td><code>mcp_servers/domain_server.py</code></td></tr>
+      <tr><td>资源目录</td><td>提供情报领域导航名称</td><td><code>resource.xlsx</code> → SQLite</td></tr>
+    </table>
+
+    <h5>② 两种领域口径</h5>
+    <table>
+      <tr><th>领域口径</th><th>来源</th><th>用途</th></tr>
+      <tr><td>资源一级域</td><td><code>resource.xlsx</code> 中非空的“一级域”</td><td>左侧情报领域导航</td></tr>
+      <tr><td>MCP 服务域</td><td><code>config/mcp_servers.json</code> 与能力目录</td><td>工具发现、手动调用和 Qwen 工具选择</td></tr>
+    </table>
+
+    <h5>③ 调用流程</h5>
+    <table>
+      <tr><th>步骤</th><th>说明</th></tr>
+      <tr><td>1. 用户提问</td><td>网页把消息发给本地网关，再转发至 Ollama 配置的模型</td></tr>
+      <tr><td>2. 发现工具</td><td>网关向启用的 MCP 服务读取真实工具及输入 Schema</td></tr>
+      <tr><td>3. 工具调用</td><td>模型发起的工具请求由网关校验并通过 MCP stdio 客户端执行</td></tr>
+      <tr><td>4. 实况回传</td><td>记录调用域、工具、来源、耗时和成败；不记录调用参数</td></tr>
+    </table>
+    <p class="sub">网关调用计数仅覆盖此页面/此网关发起的调用；OpenWorker 等其他 MCP 客户端的调用不会自动上报。统计保存在当前网关进程内，重启后清零。</p>
+  </div>
+</div>
+
+<script>
+/* ================= 子智能体配置（含演示点位数据） ================= */
+const AGENTS = [
+  { id:"nation", icon:"🌍", name:"国家与组织智能体", en:"Nation & Organization Agent",
+    color:"#3b82f6", desc:"解析全球 190+ 国家概况、国际组织成员关系、外交与联盟网络，支持国别档案查询与组织关系图谱。",
+    kpis:[["195","主权国家"],["78","国际组织"],["1,240","关系边"],["98.2%","数据覆盖率"]],
+    tools:["REST Countries","Wikidata SPARQL","ECharts 关系图","Neo4j 图谱"],
+    sources:`<a href="https://restcountries.com" target="_blank">REST Countries API</a> ·
+      <a href="https://www.wikidata.org" target="_blank">Wikidata</a> ·
+      <a href="https://data.un.org" target="_blank">UN Data</a>`,
+    mapTitle:"全球国家与组织分布", mapSub:"国家节点 · 大小代表综合权重（演示数据）",
+    legend:"国家权重",
+    points:[["中国",104.1,35.6,100],["美国",-98,39.8,100],["俄罗斯",96,62,88],["印度",78.9,22,84],["德国",10.4,51.2,72],["法国",2.5,46.6,70],["英国",-1.5,54.5,70],["日本",138.2,36.6,74],["巴西",-51.9,-12,66],["南非",24.7,-29,52],["澳大利亚",134,-25,58],["埃及",30.8,26.8,48],["印尼",117,-2.2,60],["沙特",45,24,50]] },
+
+  { id:"geo", icon:"🗺️", name:"地理特征智能体", en:"Geographic Features Agent",
+    color:"#22c55e", desc:"全球山脉、河流、海洋、气候带等自然地理特征的分布检索与空间分析，支持地形剖面与流域查询。",
+    kpis:[["7","大洲"],["5","大洋"],["120+","主要山脉"],["260+","主要河流"]],
+    tools:["Leaflet","OpenStreetMap","Natural Earth","GDAL / PostGIS"],
+    sources:`<a href="https://www.openstreetmap.org" target="_blank">OpenStreetMap</a> ·
+      <a href="https://www.naturalearthdata.com" target="_blank">Natural Earth</a> ·
+      <a href="https://www.gebco.net" target="_blank">GEBCO 海底地形</a>`,
+    mapTitle:"全球地理特征分布", mapSub:"重大自然地理地标（演示数据）",
+    legend:"海拔/显著性",
+    points:[["喜马拉雅山脉",86.9,28,100],["安第斯山脉",-70,-20,92],["亚马逊平原",-62,-3,80],["撒哈拉沙漠",12,23,88],["马里亚纳海沟",147,11,95],["东非大裂谷",36,2,75],["青藏高原",90,33,96],["西伯利亚平原",80,62,70],["格陵兰冰盖",-42,72,85],["大堡礁",147,-18,72],["阿尔卑斯山脉",9.5,46.5,65],["落基山脉",-110,44,78]] },
+
+  { id:"people", icon:"👥", name:"人口与企业智能体", en:"Population & Enterprise Agent",
+    color:"#a855f7", desc:"全球人口结构、城市化与头部企业分布分析，支持人口金字塔、企业国别/行业画像与对比。",
+    kpis:[["82亿","全球人口"],["57%","城市化率"],["5,000+","头部企业"],["233","经济体"]],
+    tools:["World Bank API","OpenCorporates","ECharts 统计图","DuckDB"],
+    sources:`<a href="https://data.worldbank.org" target="_blank">World Bank Open Data</a> ·
+      <a href="https://population.un.org" target="_blank">UN Population</a> ·
+      <a href="https://opencorporates.com" target="_blank">OpenCorporates</a>`,
+    mapTitle:"全球人口与企业分布", mapSub:"人口密度代表点（演示数据）",
+    legend:"人口规模(M)",
+    points:[["中国东部",116,33,1400],["印度",78,22,1430],["东南亚",106,3,680],["欧洲西部",8,49,450],["北美东部",-80,40,340],["南美东部",-46,-15,300],["尼日利亚",8,9,220],["中东湾 区",47,25,90],["日本",139,36,125],["孟加拉",90,23.5,170],["墨西哥",-99,19.5,130],["埃及尼罗河",31,27,110]] },
+
+  { id:"bio", icon:"🧬", name:"生物医药·大健康智能体", en:"Biomedicine & Health Agent",
+    color:"#14b8a6", desc:"全球疾病负担、药物研发管线、医疗器械与公共卫生体系分布分析，支持靶点-药物-疾病关联查询。",
+    kpis:[["2万+","在研药物"],["1,800+","临床试验中心"],["GHED","卫生支出库"],["OT","靶点关联库"]],
+    tools:["ChEMBL","Open Targets","WHO GHO API","RDKit"],
+    sources:`<a href="https://www.who.int/data/gho" target="_blank">WHO GHO</a> ·
+      <a href="https://www.ebi.ac.uk/chembl" target="_blank">ChEMBL</a> ·
+      <a href="https://www.opentargets.org" target="_blank">Open Targets</a> ·
+      <a href="https://ourworldindata.org/health-meta" target="_blank">Our World in Data</a>`,
+    mapTitle:"全球生物医药与大健康分布", mapSub:"主要医药研发集群（演示数据）",
+    legend:"研发强度",
+    points:[["波士顿",-71.1,42.4,95],["旧金山湾区",-122.3,37.6,92],["巴塞尔",7.6,47.6,85],["伦敦",-0.1,51.5,80],["上海张江",121.6,31.2,82],["北京中关村",116.3,40,78],["东京",139.7,35.7,80],["新加坡",103.8,1.35,68],["班加罗尔",77.6,13,62],["苏黎世",8.5,47.4,72],["多伦多",-79.4,43.7,60],["慕尼黑",11.6,48.1,66]] },
+
+  { id:"politics", icon:"🏛️", name:"政经军文宗智能体", en:"Politics·Economy·Military·Culture·Religion Agent",
+    color:"#f59e0b", desc:"全球政治体制、经济指标、军事实力、文化圈与宗教分布的多维信息聚合与交叉分析。",
+    kpis:[["GDP","经济总览"],["SIPRI","军备数据"],["V-Dem","政体指数"],["ARDA","宗教数据库"]],
+    tools:["IMF WEO","SIPRI DB","ACLED","GDELT","Pew Data"],
+    sources:`<a href="https://www.imf.org/en/Publications/WEO" target="_blank">IMF WEO</a> ·
+      <a href="https://www.sipri.org/databases" target="_blank">SIPRI 军备数据库</a> ·
+      <a href="https://www.v-dem.net" target="_blank">V-Dem</a> ·
+      <a href="https://www.thearda.com" target="_blank">ARDA 宗教数据</a>`,
+    mapTitle:"全球政治经济军事文化宗教分布", mapSub:"主要文化与经济影响力节点（演示数据）",
+    legend:"综合影响力",
+    points:[["华盛顿",-77,38.9,95],["布鲁塞尔",4.35,50.85,78],["莫斯科",37.6,55.75,82],["北京",116.4,39.9,95],["日内瓦",6.14,46.2,72],["麦加",39.8,21.4,70],["梵蒂冈",12.45,41.9,55],["新德里",77.2,28.6,75],["东京",139.7,35.7,80],["伦敦",-0.1,51.5,82],["迪拜",55.3,25.2,65],["圣保罗",-46.6,-23.5,60]] },
+
+  { id:"transport", icon:"🚢", name:"航运航空智能体", en:"Shipping & Aviation Agent",
+    color:"#06b6d4", desc:"全球航运航道、港口吞吐、航空干线与枢纽机场的实时/准实时监测与网络分析。",
+    kpis:[["4,800+","注册机场"],["900+","主要港口"],["OpenSky","航班实时"],["AIS","船舶轨迹"]],
+    tools:["OpenSky Network","OpenFlights","OurAirports","Kepler.gl / deck.gl"],
+    sources:`<a href="https://openskynetwork.github.io" target="_blank">OpenSky Network</a> ·
+      <a href="https://openflights.org/data.html" target="_blank">OpenFlights</a> ·
+      <a href="https://davidmegginson.github.io/ourairports-data" target="_blank">OurAirports</a> ·
+      <a href="https://www.noaa.gov" target="_blank">NOAA AIS</a>`,
+    mapTitle:"全球航运航空交通分布", mapSub:"主要枢纽港口与机场（演示数据）",
+    legend:"枢纽等级",
+    points:[["上海港/浦东",121.8,31.2,95],["新加坡港",103.8,1.29,92],["鹿特丹",4.5,51.9,85],["洛杉矶港/LAX",-118.3,33.9,88],["迪拜",55.36,25.25,86],["香港",114.2,22.3,84],["孟菲斯FedEx",-90,35.1,70],["汉堡",10,53.5,72],["亚特兰大ATL",-84.4,33.6,82],["新加坡樟宜",103.99,1.36,88],["伊斯坦布尔",29,41,76],["宁波舟山",121.9,29.9,86]] },
+
+  { id:"risk", icon:"⚠️", name:"灾害·战争·病毒智能体", en:"Disaster·Conflict·Epidemic Agent",
+    color:"#ef4444", desc:"全球自然灾害、武装冲突与传染病疫情的监测预警、影响评估与趋势推演。",
+    kpis:[["EONET","NASA 事件"],["GDACS","灾害预警"],["USGS","地震速报"],["DON","疫情通报"]],
+    tools:["NASA EONET","GDACS","USGS FDSN","ACLED","WHO DON"],
+    sources:`<a href="https://eonet.gsfc.nasa.gov" target="_blank">NASA EONET</a> ·
+      <a href="https://www.gdacs.org" target="_blank">GDACS</a> ·
+      <a href="https://earthquake.usgs.gov/fdsnws" target="_blank">USGS 地震 API</a> ·
+      <a href="https://www.who.int/emergencies/disease-outbreak-news" target="_blank">WHO DON</a>`,
+    mapTitle:"全球灾害·战争·病毒分布", mapSub:"近期监测事件示意（演示数据）",
+    legend:"风险等级",
+    points:[["环太平洋地震带",142,38,92],["飓风带-墨西哥湾",-92,25,85],["萨赫勒冲突带",15,14,88],["中东冲突区",38,32,90],["东非旱灾",38,7,80],["东南亚台风区",122,15,82],["亚马逊野火",-60,-8,78],["澳州山火区",147,-32,70],["南欧热浪",18,41,66],["南亚洪水",80,25,84],["加勒比飓风",-66,17,74],["阿尔卑斯冰川灾害",9,46,58]] },
+];
+
+let current = "nation";
+let chart = null;
+let activityChart = null;
+const COCKPIT_INDICATOR_META = {
+  "IT.NET.USER.ZS": {title:"全球互联网使用率", shortTitle:"互联网使用率", unit:"%"},
+  "GB.XPD.RSDV.GD.ZS": {title:"全球研发支出占 GDP 比重", shortTitle:"研发支出占 GDP", unit:"%"},
+  "EN.ATM.PM25.MC.M3": {title:"全球 PM2.5 年均暴露", shortTitle:"PM2.5 暴露", unit:"μg / m³"},
+  "EN.GHG.CO2.PC.CE.AR5": {title:"全球人均二氧化碳排放", shortTitle:"人均二氧化碳排放", unit:"吨 / 人"},
+  "EG.FEC.RNEW.ZS": {title:"全球可再生能源消费占比", shortTitle:"可再生能源消费", unit:"%"},
+  "EG.USE.PCAP.KG.OE": {title:"全球人均能源使用量", shortTitle:"人均能源使用量", unit:"千克油当量 / 人"},
+  "NY.GDP.PCAP.CD": {title:"全球人均 GDP", shortTitle:"人均 GDP", unit:"美元 / 人"},
+  "NV.IND.MANF.ZS": {title:"全球制造业增加值占 GDP 比重", shortTitle:"制造业增加值", unit:"%"},
+  "TX.VAL.TECH.MF.ZS": {title:"全球高技术出口占比", shortTitle:"高技术出口", unit:"%"},
+  "TG.VAL.TOTL.GD.ZS": {title:"全球商品贸易占 GDP 比重", shortTitle:"商品贸易", unit:"%"},
+  "SP.POP.SCIE.RD.P6": {title:"全球研发人员密度", shortTitle:"研发人员密度", unit:"人 / 百万人"},
+  "SH.XPD.CHEX.PC.CD": {title:"全球人均卫生支出", shortTitle:"人均卫生支出", unit:"美元 / 人"},
+  "SH.XPD.CHEX.GD.ZS": {title:"全球卫生支出占 GDP 比重", shortTitle:"卫生支出占 GDP", unit:"%"},
+  "SH.XPD.OOPC.CH.ZS": {title:"全球个人自付医疗支出占比", shortTitle:"个人自付医疗支出", unit:"%"},
+  "SP.DYN.LE00.IN": {title:"全球预期寿命", shortTitle:"预期寿命", unit:"岁"},
+  "SH.MED.PHYS.ZS": {title:"全球医师密度", shortTitle:"医师密度", unit:"人 / 千人"},
+  "SH.MED.BEDS.ZS": {title:"全球医院床位密度", shortTitle:"医院床位密度", unit:"张 / 千人"},
+  "SH.IMM.IDPT": {title:"全球儿童 DPT 免疫覆盖率", shortTitle:"儿童 DPT 免疫覆盖率", unit:"%"},
+};
+const COCKPIT_LAYER_CONFIG = {
+  "通用技术底座": {
+    icon:"⌁",
+    description:"全球数字连接与科研投入的国家比较；公开统计，不代表实时监测。",
+    indicators:["IT.NET.USER.ZS","GB.XPD.RSDV.GD.ZS"],
+  },
+  "地球系统层": {
+    icon:"🌍",
+    description:"空气污染与人均碳排放的环境健康相关指标；公开统计，不代表实时监测。",
+    indicators:["EN.ATM.PM25.MC.M3","EN.GHG.CO2.PC.CE.AR5"],
+  },
+  "能源与资源层": {
+    icon:"⚡",
+    description:"可再生能源结构与人均能源使用量；公开统计，不代表实时监测。",
+    indicators:["EG.FEC.RNEW.ZS","EG.USE.PCAP.KG.OE"],
+  },
+  "经济与产业层": {
+    icon:"🏭",
+    description:"经济发展与制造业结构的国家比较；公开统计，不代表实时监测。",
+    indicators:["NY.GDP.PCAP.CD","NV.IND.MANF.ZS"],
+  },
+  "贸易与流通层": {
+    icon:"🚚",
+    description:"商品贸易与高技术出口的国家比较；公开统计，不代表实时监测。",
+    indicators:["TG.VAL.TOTL.GD.ZS","TX.VAL.TECH.MF.ZS"],
+  },
+  "社会与治理层": {
+    icon:"🏛️",
+    description:"卫生支出、医疗服务能力与人口健康指标；公开统计，不代表实时监测。",
+    indicators:["SH.XPD.CHEX.PC.CD","SH.XPD.CHEX.GD.ZS","SH.XPD.OOPC.CH.ZS","SP.DYN.LE00.IN","SH.MED.PHYS.ZS","SH.MED.BEDS.ZS","SH.IMM.IDPT"],
+  },
+  "生命科学层": {
+    icon:"🧬",
+    description:"研发投入与研发人员密度反映科研基础，不等同于生物医学成果或临床证据。",
+    indicators:["GB.XPD.RSDV.GD.ZS","SP.POP.SCIE.RD.P6"],
+  },
+};
+let cockpitDomains = [];
+let cockpitSelectedDomainId = "";
+let cockpitDomainRequest = 0;
+let cockpitIndicatorChart = null;
+let cockpitIndicatorCache = {};
+let cockpitIndicatorRequests = {};
+let cockpitDataCharts = {};
+let cockpitIndicatorRequest = 0;
+
+/* ================= 世界地图与实况视图 ================= */
+function initMapThemes(){
+  const select=document.getElementById("map-theme");
+  select.replaceChildren(...AGENTS.map(agent=>{
+    const option=document.createElement("option");
+    option.value=agent.id;
+    option.textContent=agent.name.replace("智能体","");
+    return option;
+  }));
+  select.value=current;
+}
+function selectMapTheme(id){
+  if(!AGENTS.some(agent=>agent.id===id)) return;
+  current=id;
+  renderMap();
+}
+function renderMap(){
+  const a = AGENTS.find(x=>x.id===current);
+  document.getElementById("map-t").textContent = a.mapTitle;
+  document.getElementById("map-s").textContent = a.mapSub;
+  document.getElementById("legend-t").textContent = a.legend;
+  if(!window.echarts || !echarts.getMap("world")){
+    document.getElementById("map").innerHTML =
+      '<div style="padding:40px;color:var(--dim)">世界地图底图未加载，请联网后刷新页面。</div>';
+    return;
+  }
+  if(!chart) chart = echarts.init(document.getElementById("map"));
+  const max = Math.max(...a.points.map(p=>p[3]));
+  chart.setOption({
+    backgroundColor:"transparent",
+    tooltip:{ trigger:"item", backgroundColor:"#ffffff", borderColor:"#e4e7ec",
+      textStyle:{color:"#1f2329",fontSize:12},
+      formatter:p=>`${p.name}<br>${a.legend}: <b>${p.value[2]}</b>` },
+    geo:{ map:"world", roam:true, silent:false,
+      itemStyle:{ areaColor:"#eef1f5", borderColor:"#ffffff" },
+      emphasis:{ itemStyle:{ areaColor:"#dfe6f0" }, label:{show:false} } },
+    series:[{
+      type:"effectScatter", coordinateSystem:"geo",
+      data: a.points.map(p=>({ name:p[0], value:[p[1],p[2],p[3]] })),
+      symbolSize: v=> 8 + v[2]/max*22,
+      itemStyle:{ color:a.color, shadowBlur:12, shadowColor:a.color },
+      rippleEffect:{ brushType:"stroke", scale:2.6 },
+      label:{ show:true, formatter:"{b}", position:"right", fontSize:10, color:"#5a6472" }
+    }]
+  });
+}
+function toggleMainView(){
+  const mapView=document.getElementById("world-map-view");
+  const activityView=document.getElementById("activity-view");
+  const showActivity=activityView.hidden;
+  activityView.hidden=!showActivity;
+  mapView.hidden=showActivity;
+  document.getElementById("main-view-toggle").textContent=
+    showActivity ? "返回世界地图" : "查看 MCP 调用实况";
+  requestAnimationFrame(()=>{
+    if(showActivity && activityChart) activityChart.resize();
+    if(!showActivity && chart) chart.resize();
+  });
+}
+function resizeCharts(){
+  if(chart) chart.resize();
+  if(activityChart && !document.getElementById("activity-view").hidden) activityChart.resize();
+  if(cockpitIndicatorChart) cockpitIndicatorChart.resize();
+  Object.values(cockpitDataCharts).forEach(chart=>chart.resize());
+}
+function setRightColumnWidth(width){
+  const app=document.querySelector(".app");
+  app.style.setProperty("--right-width",`${width}px`);
+  const maxRight=Math.max(260,app.getBoundingClientRect().width-40-300);
+  const handle=document.querySelector(".main-split");
+  handle.setAttribute("aria-valuemax",String(Math.round(maxRight)));
+  handle.setAttribute("aria-valuenow",String(Math.round(width)));
+  resizeCharts();
+}
+function constrainColumnWidths(){
+  if(!window.matchMedia("(min-width: 1101px)").matches) return;
+  const app=document.querySelector(".app");
+  const available=app.getBoundingClientRect().width-40;
+  let rightWidth=parseFloat(getComputedStyle(app).getPropertyValue("--right-width")) || 340;
+  rightWidth=Math.min(Math.max(260,rightWidth),Math.max(260,available-300));
+  setRightColumnWidth(rightWidth);
+}
+function resizeRightColumnFromPointer(clientX){
+  const app=document.querySelector(".app");
+  const bounds=app.getBoundingClientRect();
+  const maxRight=Math.max(260,bounds.width-40-300);
+  setRightColumnWidth(Math.min(maxRight,Math.max(260,bounds.right-15-clientX)));
+}
+document.querySelectorAll(".resize-handle").forEach(handle=>{
+  handle.addEventListener("pointerdown",event=>{
+    if(event.button!==0 || !window.matchMedia("(min-width: 1101px)").matches) return;
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    document.body.classList.add("is-resizing");
+    resizeRightColumnFromPointer(event.clientX);
+  });
+  handle.addEventListener("pointermove",event=>{
+    if(handle.hasPointerCapture(event.pointerId))
+      resizeRightColumnFromPointer(event.clientX);
+  });
+  const stopResize=event=>{
+    if(handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+    document.body.classList.remove("is-resizing");
+  };
+  handle.addEventListener("pointerup",stopResize);
+  handle.addEventListener("pointercancel",stopResize);
+  handle.addEventListener("lostpointercapture",stopResize);
+  handle.addEventListener("keydown",event=>{
+    const key=event.key;
+    if(key!=="ArrowLeft" && key!=="ArrowRight") return;
+    event.preventDefault();
+    const app=document.querySelector(".app");
+    const currentWidth=parseFloat(getComputedStyle(app).getPropertyValue("--right-width")) || 340;
+    const maxWidth=Math.max(260,app.clientWidth-40-300);
+    const direction=key==="ArrowLeft" ? 1 : -1;
+    setRightColumnWidth(Math.min(maxWidth,Math.max(260,
+      currentWidth+direction*(event.shiftKey ? 30 : 12))));
+  });
+});
+
+/* ================= 日志与调用 ================= */
+function now(){ return new Date().toLocaleTimeString("zh-CN",{hour12:false}); }
+function addLog(html){ const l=document.getElementById("log");
+  l.innerHTML += `<div class="ln">[${now()}] ${html}</div>`; l.scrollTop = l.scrollHeight; }
+
+/* ================= MCP 工具工作台 =================
+   API contract:
+   GET  /api/domains              -> {domains:[{id,name,description}]}
+   GET  /api/tools?domain=<id>    -> {tools:[{name,description,inputSchema}]}
+   POST /api/invoke               -> {domain,tool,arguments}
+*/
+const MCP_GATEWAY_BASE = window.MCP_GATEWAY_BASE || "";
+let mcpTelemetryDomains = [];
+
+async function requestMcpGateway(path, options={}){
+  if(location.protocol==="file:"){
+    throw new Error("浏览器的 file:// 页面不能启动或访问本地 MCP 网关。");
+  }
+  const headers={Accept:"application/json",...(options.headers||{})};
+  const response=await fetch(`${MCP_GATEWAY_BASE}${path}`,{...options,headers});
+  const text=await response.text();
+  let payload=text;
+  try{ payload=text ? JSON.parse(text) : {}; }catch(_){ /* retain text response */ }
+  if(!response.ok){
+    const detail=typeof payload === "object" ? (payload.error || payload.detail || JSON.stringify(payload)) : payload;
+    throw new Error(`网关返回 HTTP ${response.status}${detail ? `：${detail}` : ""}`);
+  }
+  return payload;
+}
+function toggleWorkspaceView(){
+  const app=document.querySelector(".app");
+  const showWorkspace=app.classList.toggle("workspace-mode");
+  document.body.classList.toggle("workspace-mode",showWorkspace);
+  document.getElementById("workspace-toggle-button").textContent=showWorkspace ? "返回 BioArk" : "驾驶舱";
+  if(showWorkspace){
+    refreshCockpit();
+  }else{
+    document.getElementById("qwen-input").focus();
+  }
+  requestAnimationFrame(resizeCharts);
+}
+
+function cockpitRequest(path){
+  return requestMcpGateway(path);
+}
+const UTIL_GRADE_COLORS={L3_verified_live:'#22c55e',L2_api_endpoint_known:'#38bdf8',L1_installable_library:'#a78bfa',L0_reference_only:'#64748b',Lx_unknown:'#f59e0b'};
+function showResourceUtil(){
+  document.getElementById("resource-util-overlay").classList.add("show");
+  refreshResourceUtil();
+}
+function hideResourceUtil(){document.getElementById("resource-util-overlay").classList.remove("show");}
+function renderUtilGradeTable(grades){
+  const body=document.querySelector('#util-grade-table tbody');
+  body.innerHTML=grades.map(g=>`<tr><td>${g.grade}</td><td>${g.count}</td><td>${g.meaning}</td></tr>`).join('');
+  document.getElementById('util-bars').innerHTML=grades.map(g=>`<div class="util-bar" title="${g.grade}: ${g.count}" style="width:${g.count/619*100}%;background:${UTIL_GRADE_COLORS[g.grade]||'#94a3b8'}"></div>`).join('');
+}
+function renderUtilCapTable(rows){
+  document.querySelector('#util-cap-table tbody').innerHTML=rows.map(c=>`<tr><td>${c.capability_id}</td><td>${c.capability_name}</td><td>${c.mapped_resource_count}</td></tr>`).join('');
+}
+function renderUtilMcpTable(rows){
+  document.querySelector('#util-mcp-table tbody').innerHTML=rows.map(m=>`<tr><td>${m.mcp_id}</td><td>${m.name}</td><td>${m.mapped_resource_count||0}</td></tr>`).join('');
+}
+async function refreshResourceUtil(){
+  try{
+    const util=await requestMcpGateway('/api/resource-utilization');
+    if(!util.ok) throw new Error(util.error||'无法读取资源利用统计');
+    const live=(util.grades.find(g=>g.grade==='L3_verified_live')||{}).count||0;
+    const api=(util.grades.find(g=>g.grade==='L2_api_endpoint_known')||{}).count||0;
+    document.getElementById('util-kpis').innerHTML=[
+      [util.total_resources,'目录资源总数'],[util.capability_mapped_resources,'已映射能力'],
+      [live,'已接通真实工具'],[api,'API 待接入候选'],
+    ].map(x=>`<div class="util-kpi"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
+    renderUtilGradeTable(util.grades);
+    const [caps,mcps]=await Promise.all([
+      requestMcpGateway('/api/capability-domains'),
+      requestMcpGateway('/api/planned-mcp-servers'),
+    ]);
+    renderUtilCapTable(caps.capabilities||[]);
+    renderUtilMcpTable(mcps.mcp_servers||[]);
+  }catch(err){
+    document.getElementById('util-search-results').textContent='资源利用数据加载失败：'+err.message;
+  }
+}
+async function searchUtilityResources(){
+  const task=document.getElementById('util-search-input').value.trim();
+  if(!task) return;
+  const box=document.getElementById('util-search-results');
+  box.textContent='正在从目录检索…';
+  try{
+    const payload=await requestMcpGateway('/api/mcp/call',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain:'resource-bridge',tool:'find_resources_for_task',arguments:{task_description:task,limit:12}})});
+    const callResult=payload.result||{};
+    const content=callResult.content||[];
+    const results=(content[0]&&content[0].value&&content[0].value.results)||[];
+    if(!results.length){box.textContent='没有找到相关目录资源；可尝试换用更具体的关键词。';return;}
+    box.innerHTML='<table class="util-table"><thead><tr><th>资源</th><th>域</th><th>等级</th><th>功能</th></tr></thead><tbody>'+
+      results.map(r=>`<tr><td>${r.resource_name}</td><td>${r.domain_code}</td><td>${r.integration_grade}</td><td>${(r.function_description||'').slice(0,50)}</td></tr>`).join('')+
+      '</tbody></table><div class="util-note">相关性建议不是事实证据；调用可行性需进一步诊断。</div>';
+  }catch(err){box.textContent='检索失败：'+err.message;}
+}
+function setCockpitSync(label,error=false){
+  const status=document.getElementById("cockpit-sync");
+  status.classList.toggle("error",error);
+  document.getElementById("cockpit-sync-label").textContent=label;
+}
+function renderCockpitNavigation(){
+  const nav=document.getElementById("cockpit-domain-nav");
+  nav.replaceChildren();
+  cockpitDomains.forEach(domain=>{
+    const item=document.createElement("button");
+    item.type="button";
+    item.className="cockpit-nav-item";
+    item.title=domain.name || domain.id;
+    item.setAttribute("aria-label",`${domain.name || domain.id}数据驾驶舱`);
+    item.setAttribute("aria-current",String(domain.id===cockpitSelectedDomainId));
+    item.classList.toggle("active",domain.id===cockpitSelectedDomainId);
+    const icon=document.createElement("span");
+    icon.className="cockpit-nav-icon";
+    icon.textContent=COCKPIT_LAYER_CONFIG[domain.name]?.icon || "◈";
+    const label=document.createElement("span");
+    label.className="cockpit-nav-label";
+    label.textContent=domain.name || domain.id;
+    item.append(icon,label);
+    item.addEventListener("click",()=>selectCockpitDomain(domain.id));
+    nav.appendChild(item);
+  });
+}
+function formatCockpitValue(value,unit){
+  return `${Number(value).toLocaleString("zh-CN",{maximumFractionDigits:1})} ${unit}`;
+}
+function fetchCockpitIndicator(indicatorId){
+  if(cockpitIndicatorCache[indicatorId]) return Promise.resolve(cockpitIndicatorCache[indicatorId]);
+  if(cockpitIndicatorRequests[indicatorId]) return cockpitIndicatorRequests[indicatorId];
+  const request=cockpitRequest(`/api/world-bank-indicator?indicator=${encodeURIComponent(indicatorId)}`)
+    .then(payload=>{
+      cockpitIndicatorCache[indicatorId]=payload;
+      return payload;
+    })
+    .finally(()=>{delete cockpitIndicatorRequests[indicatorId];});
+  cockpitIndicatorRequests[indicatorId]=request;
+  return request;
+}
+function renderCockpitDataCards(indicators){
+  const grid=document.getElementById("cockpit-data-grid");
+  Object.values(cockpitDataCharts).forEach(chart=>chart.dispose());
+  cockpitDataCharts={};
+  grid.replaceChildren();
+  indicators.forEach(indicatorId=>{
+    const meta=COCKPIT_INDICATOR_META[indicatorId];
+    const slug=indicatorId.toLowerCase().replaceAll(".","-");
+    const card=document.createElement("article");
+    card.className="cockpit-card cockpit-data-card";
+    const head=document.createElement("div");
+    head.className="cockpit-data-card-head";
+    const titleBlock=document.createElement("div");
+    const title=document.createElement("h3");
+    title.textContent=meta.shortTitle;
+    const subtitle=document.createElement("p");
+    subtitle.id=`cockpit-data-period-${slug}`;
+    subtitle.textContent="正在获取各国最新数据…";
+    titleBlock.append(title,subtitle);
+    const mapButton=document.createElement("button");
+    mapButton.type="button";
+    mapButton.className="cockpit-data-map-link";
+    mapButton.textContent="地图查看";
+    mapButton.addEventListener("click",()=>selectCockpitIndicator(indicatorId));
+    head.append(titleBlock,mapButton);
+    const chart=document.createElement("div");
+    chart.className="cockpit-data-chart";
+    chart.id=`cockpit-data-chart-${slug}`;
+    chart.setAttribute("role","img");
+    chart.setAttribute("aria-label",`${meta.title}国家比较`);
+    chart.innerHTML='<div class="cockpit-empty">正在从 World Bank MCP 获取数据…</div>';
+    const source=document.createElement("div");
+    source.className="cockpit-data-source";
+    source.id=`cockpit-data-source-${slug}`;
+    source.textContent="来源：World Bank Open Data";
+    card.append(head,chart,source);
+    grid.appendChild(card);
+  });
+}
+function renderCockpitDataCard(indicatorId,payload){
+  const meta=COCKPIT_INDICATOR_META[indicatorId];
+  const slug=indicatorId.toLowerCase().replaceAll(".","-");
+  const target=document.getElementById(`cockpit-data-chart-${slug}`);
+  const period=document.getElementById(`cockpit-data-period-${slug}`);
+  const source=document.getElementById(`cockpit-data-source-${slug}`);
+  if(!target || !period || !source) return;
+  const records=payload.records
+    .filter(record=>Number.isFinite(Number(record.value)))
+    .sort((left,right)=>Number(right.value)-Number(left.value))
+    .slice(0,8);
+  if(!records.length){
+    target.innerHTML='<div class="cockpit-empty">此指标暂无可比较的国家数据。</div>';
+    period.textContent="暂无可用观测";
+    return;
+  }
+  const years=records.map(record=>Number(record.year)).filter(Number.isFinite);
+  period.textContent=years.length
+    ? `数值最高国家 · 数据至 ${Math.max(...years)} 年`
+    : "各国最新可用观测 · 数值最高国家";
+  source.textContent="来源：World Bank Open Data";
+  target.replaceChildren();
+  const ordered=[...records].reverse();
+  const chart=echarts.init(target);
+  cockpitDataCharts[indicatorId]=chart;
+  chart.setOption({
+    animationDuration:350,
+    tooltip:{trigger:"axis",axisPointer:{type:"shadow"},formatter:items=>{
+      const record=records.find(item=>item.name===items[0].name);
+      return record
+        ? `${record.name}<br/>${meta.shortTitle}：<b>${formatCockpitValue(Number(record.value),meta.unit)}</b><br/>年份：${record.year}`
+        : items[0].name;
+    }},
+    grid:{left:84,right:48,top:7,bottom:5},
+    xAxis:{type:"value",axisLabel:{show:false},axisLine:{show:false},
+      axisTick:{show:false},splitLine:{lineStyle:{color:"#f0f2f6"}}},
+    yAxis:{type:"category",data:ordered.map(record=>record.name),
+      axisLabel:{color:"#63728a",fontSize:9,width:76,overflow:"truncate"},
+      axisLine:{show:false},axisTick:{show:false}},
+    series:[{type:"bar",data:ordered.map(record=>Number(record.value)),barMaxWidth:13,
+      itemStyle:{color:"#6b9ce7",borderRadius:[0,4,4,0]},
+      label:{show:true,position:"right",color:"#718097",fontSize:8,
+        formatter:params=>formatCockpitValue(params.value,meta.unit)}}],
+  });
+}
+async function loadCockpitDataCards(indicators,requestId){
+  let failures=0;
+  await Promise.all(indicators.map(async indicatorId=>{
+    try{
+      const payload=await fetchCockpitIndicator(indicatorId);
+      if(requestId!==cockpitDomainRequest) return;
+      renderCockpitDataCard(indicatorId,payload);
+    }catch(error){
+      if(requestId!==cockpitDomainRequest) return;
+      failures+=1;
+      const slug=indicatorId.toLowerCase().replaceAll(".","-");
+      const target=document.getElementById(`cockpit-data-chart-${slug}`);
+      const period=document.getElementById(`cockpit-data-period-${slug}`);
+      if(target){
+        const message=document.createElement("div");
+        message.className="cockpit-empty cockpit-error";
+        message.textContent=`暂时无法读取数据：${error.message}`;
+        target.replaceChildren(message);
+      }
+      if(period) period.textContent="数据读取失败，可刷新重试";
+    }
+  }));
+  return failures;
+}
+function selectCockpitIndicator(indicatorId){
+  document.getElementById("cockpit-indicator").value=indicatorId;
+  loadCockpitIndicator(indicatorId);
+  document.getElementById("cockpit-map").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function resetCockpitMap(){
+  loadCockpitIndicator(document.getElementById("cockpit-indicator").value);
+}
+function renderCockpitIndicator(payload){
+  const target=document.getElementById("cockpit-map");
+  target.replaceChildren();
+  const meta=COCKPIT_INDICATOR_META[payload.indicator] || {title:payload.label,shortTitle:payload.label,unit:payload.unit};
+  document.getElementById("cockpit-map-title").textContent=meta.title;
+  const years=payload.records.map(record=>Number(record.year)).filter(Number.isFinite);
+  const latestYear=years.length ? Math.max(...years) : null;
+  document.getElementById("cockpit-map-subtitle").textContent=
+    latestYear ? `每个国家显示 ${latestYear} 年或近年最新非空观测` :
+      "显示 World Bank 返回的最新可用国家观测";
+  const sourceLink=document.getElementById("cockpit-map-source-link");
+  sourceLink.href=payload.source_url || "https://data.worldbank.org/";
+  if(!window.echarts){
+    target.innerHTML='<div class="cockpit-empty cockpit-error">图表组件未加载，无法绘制世界地图。</div>';
+    return;
+  }
+  if(!echarts.getMap("world")){
+    target.innerHTML='<div class="cockpit-empty cockpit-error">世界地图底图加载失败。可重试刷新；指标数据仍来自 World Bank MCP。</div>';
+    return;
+  }
+  if(!cockpitIndicatorChart) cockpitIndicatorChart=echarts.init(target);
+  const records=payload.records.filter(record=>Number.isFinite(Number(record.value)));
+  const values=records.map(record=>Number(record.value));
+  const maximum=Math.max(...values,1);
+  const minimum=Math.min(...values,0);
+  cockpitIndicatorChart.setOption({
+    animationDuration:500,
+    tooltip:{trigger:"item",backgroundColor:"#fff",borderColor:"#dfe6ef",textStyle:{color:"#263852",fontSize:10},
+      formatter:params=>{
+        const row=records.find(item=>item.name===params.name);
+        return row ? `${row.name}<br/>${meta.title}：<b>${formatCockpitValue(Number(row.value),meta.unit)}</b><br/>年份：${row.year}` : params.name;
+      }},
+    visualMap:{min:minimum,max:maximum,calculable:true,orient:"horizontal",left:14,bottom:5,
+      itemWidth:11,itemHeight:105,text:[formatCockpitValue(maximum,meta.unit),"较低"],
+      textStyle:{color:"#74839a",fontSize:8},inRange:{color:["#e8f1ff","#b7d1f6","#6da0e8","#2869c8"]}},
+    series:[{type:"map",map:"world",roam:true,zoom:1,center:[0,0],layoutCenter:["50%","48%"],layoutSize:"92%",
+      data:records.map(row=>({name:row.name,value:Number(row.value)})),
+      itemStyle:{areaColor:"#edf1f6",borderColor:"#fff",borderWidth:.6},
+      emphasis:{label:{show:false},itemStyle:{areaColor:"#f6c96b"}},
+      select:{disabled:true},
+    }]
+  },true);
+  document.getElementById("cockpit-map-source").textContent=
+    "来源：World Bank Open Data · 公开统计，不代表实时监测";
+}
+async function loadCockpitIndicator(indicatorId){
+  const requestId=++cockpitIndicatorRequest;
+  if(cockpitIndicatorChart){
+    cockpitIndicatorChart.dispose();
+    cockpitIndicatorChart=null;
+  }
+  const cached=cockpitIndicatorCache[indicatorId];
+  if(cached){
+    renderCockpitIndicator(cached);
+    return "ok";
+  }
+  const target=document.getElementById("cockpit-map");
+  target.replaceChildren();
+  target.innerHTML='<div class="cockpit-empty">正在从 World Bank MCP 获取指标数据…</div>';
+  try{
+    const payload=await fetchCockpitIndicator(indicatorId);
+    if(requestId!==cockpitIndicatorRequest) return "stale";
+    renderCockpitIndicator(payload);
+    return "ok";
+  }catch(error){
+    if(requestId!==cockpitIndicatorRequest) return "stale";
+    target.innerHTML="";
+    const message=document.createElement("div");
+    message.className="cockpit-empty cockpit-error";
+    const outdatedGateway=error.message.includes("HTTP 404");
+    message.textContent=outdatedGateway
+      ? "当前网关版本过旧，缺少指标数据接口。请关闭网关窗口后重新运行 start_dashboard.bat。"
+      : `无法读取指标数据：${error.message}。请确认本地网关、World Bank MCP 和网络可用后重试。`;
+    target.appendChild(message);
+    setCockpitSync(outdatedGateway ? "请更新并重启网关" : "部分数据同步失败",true);
+    return outdatedGateway ? "outdated" : "failed";
+  }
+}
+async function selectCockpitDomain(domainId){
+  const domain=cockpitDomains.find(item=>item.id===domainId);
+  if(!domain) return;
+  const config=COCKPIT_LAYER_CONFIG[domain.name];
+  if(!config){
+    setCockpitSync(`「${domain.name}」暂无可视化指标配置`,true);
+    return;
+  }
+  const requestId=++cockpitDomainRequest;
+  cockpitSelectedDomainId=domainId;
+  renderCockpitNavigation();
+  const pageTitle=`全球${domain.name}态势`;
+  document.getElementById("cockpit-page-title").textContent=pageTitle;
+  document.getElementById("cockpit-breadcrumb-domain").textContent=pageTitle;
+  document.getElementById("cockpit-page-subtitle").textContent=config.description;
+  document.getElementById("cockpit-data-description").textContent="点击“地图查看”可在世界地图中查看该指标";
+  const selector=document.getElementById("cockpit-indicator");
+  selector.replaceChildren(...config.indicators.map(indicatorId=>{
+    const meta=COCKPIT_INDICATOR_META[indicatorId];
+    const option=document.createElement("option");
+    option.value=indicatorId;
+    option.textContent=`${meta.shortTitle}（${meta.unit}）`;
+    return option;
+  }));
+  selector.value=config.indicators[0];
+  renderCockpitDataCards(config.indicators);
+  setCockpitSync(`正在加载${domain.name}数据…`);
+  const [mapStatus,cardFailures]=await Promise.all([
+    loadCockpitIndicator(config.indicators[0]),
+    loadCockpitDataCards(config.indicators,requestId),
+  ]);
+  if(requestId!==cockpitDomainRequest) return;
+  if(mapStatus==="outdated"){
+    setCockpitSync("网关版本过旧，请重启",true);
+  }else if(mapStatus==="failed" || cardFailures){
+    setCockpitSync("部分数据加载失败",true);
+  }else{
+    setCockpitSync(`数据更新于 ${new Date().toLocaleTimeString("zh-CN",{hour12:false})}`);
+  }
+}
+async function refreshCockpit(){
+  if(!document.body.classList.contains("workspace-mode")) return;
+  setCockpitSync("正在更新数据…");
+  const refreshButton=document.getElementById("cockpit-refresh");
+  refreshButton.disabled=true;
+  try{
+    const resources=await cockpitRequest("/api/resource-domains");
+    cockpitDomains=resources.domains || [];
+    if(!cockpitDomains.length) throw new Error("资源目录没有返回可用领域");
+    if(!cockpitDomains.some(domain=>domain.id===cockpitSelectedDomainId)){
+      const preferred=cockpitDomains.find(domain=>domain.name==="社会与治理层");
+      cockpitSelectedDomainId=(preferred || cockpitDomains[0]).id;
+    }
+    cockpitIndicatorCache={};
+    renderCockpitNavigation();
+    await selectCockpitDomain(cockpitSelectedDomainId);
+  }catch(error){
+    setCockpitSync(`同步失败：${error.message}`,true);
+  }finally{
+    refreshButton.disabled=false;
+    requestAnimationFrame(resizeCharts);
+  }
+}
+
+/* ================= 工作簿领域与真实 MCP 运行数据 ================= */
+const QWEN_STORAGE_KEY = "globalBrain.qwenConversations.v1";
+let qwenConversations = [];
+let activeQwenConversationId = "";
+let qwenMessages = [];
+let qwenRequestActive = false;
+let qwenStreamingText = false;
+
+function makeQwenConversation(){
+  return {
+    id:window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    title:"新对话",
+    updatedAt:new Date().toISOString(),
+    messages:[],
+  };
+}
+function persistQwenConversations(){
+  try{
+    localStorage.setItem(QWEN_STORAGE_KEY,JSON.stringify({
+      activeId:activeQwenConversationId,
+      conversations:qwenConversations,
+    }));
+    return true;
+  }catch(error){
+    return false;
+  }
+}
+function renderQwenConversationList(){
+  const select=document.getElementById("qwen-conversation-select");
+  select.replaceChildren();
+  const list=document.getElementById("qwen-conversation-list");
+  list.replaceChildren();
+  const conversations=[...qwenConversations].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+  conversations.forEach(conversation=>{
+    const option=document.createElement("option");
+    option.value=conversation.id;
+    option.textContent=conversation.title || "新对话";
+    option.selected=conversation.id===activeQwenConversationId;
+    select.appendChild(option);
+
+    const item=document.createElement("div");
+    item.className="qwen-conversation-item" + (conversation.id===activeQwenConversationId ? " active" : "");
+    item.setAttribute("role","listitem");
+    const button=document.createElement("button");
+    button.type="button";
+    button.className="qwen-conversation-title";
+    button.textContent=conversation.title || "新对话";
+    button.title=conversation.title || "新对话";
+    button.disabled=qwenRequestActive;
+    button.addEventListener("click",()=>switchQwenConversation(conversation.id));
+    const remove=document.createElement("button");
+    remove.type="button";
+    remove.className="qwen-conversation-delete";
+    remove.textContent="×";
+    remove.title=`删除${conversation.title || "新对话"}`;
+    remove.setAttribute("aria-label",remove.title);
+    remove.disabled=qwenRequestActive;
+    remove.addEventListener("click",()=>deleteQwenConversation(conversation.id));
+    item.append(button,remove);
+    list.appendChild(item);
+  });
+  select.disabled=qwenRequestActive || qwenConversations.length<2;
+  document.getElementById("qwen-delete-chat-button").disabled=qwenRequestActive || !qwenConversations.length;
+}
+function renderQwenConversation(){
+  const conversation=qwenConversations.find(item=>item.id===activeQwenConversationId);
+  const chat=document.getElementById("qwen-chat");
+  chat.replaceChildren();
+  qwenMessages=conversation ? conversation.messages : [];
+  document.getElementById("qwen-active-title").textContent=conversation?.title || "新对话";
+  if(!qwenMessages.length){
+    appendQwenMessage("assistant","你好，我是 BioArk。可以问我生命科学、医药产业、金融市场的问题，也可以让我检索最新资料。");
+  }else{
+    qwenMessages.forEach(message=>appendQwenMessage(
+      message.role,message.content,message.toolCalls || [],message.agentRuns || [],
+      {time:formatQwenClock(message.ts),elapsedMs:message.elapsedMs,warning:message.warning}
+    ));
+  }
+  renderQwenConversationList();
+}
+function initializeQwenConversations(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(QWEN_STORAGE_KEY) || "{}");
+    if(Array.isArray(saved.conversations)){
+      qwenConversations=saved.conversations
+        .filter(item=>item && typeof item.id==="string" && Array.isArray(item.messages))
+        .map(item=>({
+          id:item.id,
+          title:typeof item.title==="string" ? item.title : "新对话",
+          updatedAt:typeof item.updatedAt==="string" ? item.updatedAt : new Date(0).toISOString(),
+          messages:item.messages.filter(message=>
+            message && ["user","assistant"].includes(message.role) && typeof message.content==="string"
+          ).map(message=>({
+            role:message.role,
+            content:message.content,
+            ...(typeof message.ts==="string" ? {ts:message.ts} : {}),
+            ...(Number.isFinite(message.elapsedMs) ? {elapsedMs:message.elapsedMs} : {}),
+            ...(typeof message.warning==="string" ? {warning:message.warning} : {}),
+            ...(Array.isArray(message.toolCalls) ? {toolCalls:message.toolCalls} : {}),
+            ...(Array.isArray(message.agentRuns) ? {agentRuns:message.agentRuns} : {}),
+          })),
+        }));
+    }
+    activeQwenConversationId=qwenConversations.some(item=>item.id===saved.activeId)
+      ? saved.activeId
+      : qwenConversations[0]?.id || "";
+    if(!activeQwenConversationId){
+      const conversation=makeQwenConversation();
+      qwenConversations.push(conversation);
+      activeQwenConversationId=conversation.id;
+    }
+    renderQwenConversation();
+    persistQwenConversations();
+  }catch(error){
+    qwenConversations=[makeQwenConversation()];
+    activeQwenConversationId=qwenConversations[0].id;
+    renderQwenConversation();
+  }
+}
+function createQwenConversation(){
+  if(qwenRequestActive) return;
+  const conversation=makeQwenConversation();
+  qwenConversations.push(conversation);
+  activeQwenConversationId=conversation.id;
+  document.getElementById("qwen-progress").hidden=true;
+  renderQwenConversation();
+  persistQwenConversations();
+  document.getElementById("qwen-input").focus();
+}
+function switchQwenConversation(id){
+  if(qwenRequestActive || !qwenConversations.some(item=>item.id===id)) return;
+  activeQwenConversationId=id;
+  persistQwenConversations();
+  renderQwenConversation();
+}
+function deleteQwenConversation(id=activeQwenConversationId){
+  if(qwenRequestActive) return;
+  const conversation=qwenConversations.find(item=>item.id===id);
+  if(!conversation || !window.confirm(`删除“${conversation.title}”及其全部聊天记录？此操作无法撤销。`)) return;
+  qwenConversations=qwenConversations.filter(item=>item.id!==id);
+  if(activeQwenConversationId===id){
+    activeQwenConversationId=[...qwenConversations].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))[0]?.id || "";
+  }
+  if(!qwenConversations.length) qwenConversations.push(makeQwenConversation());
+  if(!activeQwenConversationId) activeQwenConversationId=qwenConversations[0].id;
+  renderQwenConversation();
+  persistQwenConversations();
+}
+function updateQwenConversationTitle(conversation,text){
+  if(conversation.messages.length===1 && conversation.messages[0].role==="user"){
+    const compact=text.replace(/\s+/g," ").trim();
+    conversation.title=compact.length>32 ? `${compact.slice(0,32)}…` : compact || "新对话";
+    document.getElementById("qwen-active-title").textContent=conversation.title;
+  }
+  conversation.updatedAt=new Date().toISOString();
+}
+
+function renderActivityChart(data){
+  const target=document.getElementById("activity-chart");
+  if(!window.echarts){
+    target.innerHTML='<div style="padding:40px;color:var(--dim)">ECharts CDN 未加载；实际调用统计仍可在右侧日志查看。</div>';
+    return;
+  }
+  if(!activityChart) activityChart=echarts.init(target);
+  const domains=data.domains || [];
+  activityChart.setOption({
+    backgroundColor:"transparent",
+    title:{text:"MCP 工具调用（按配置服务）",subtext:data.scope || "",left:18,top:14,
+      textStyle:{color:"#1f2329",fontSize:15},subtextStyle:{color:"#8b93a1",fontSize:10}},
+    tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},
+    legend:{top:48,textStyle:{color:"#5a6472",fontSize:10}},
+    grid:{left:145,right:26,top:86,bottom:34},
+    xAxis:{type:"value",minInterval:1,axisLabel:{color:"#5a6472"},splitLine:{lineStyle:{color:"#eef1f5"}}},
+    yAxis:{type:"category",data:domains.map(domain=>domain.name).reverse(),
+      axisLabel:{color:"#5a6472",fontSize:10},axisLine:{lineStyle:{color:"#e4e7ec"}},axisTick:{show:false}},
+    series:[
+      {name:"成功",type:"bar",stack:"calls",data:domains.map(domain=>domain.successes).reverse(),
+        itemStyle:{color:"#22c55e",borderRadius:[0,3,3,0]}},
+      {name:"失败",type:"bar",stack:"calls",data:domains.map(domain=>domain.failures).reverse(),
+        itemStyle:{color:"#ef4444",borderRadius:[0,3,3,0]}}
+    ]
+  },true);
+}
+function renderTelemetryLog(events){
+  const log=document.getElementById("log");
+  log.replaceChildren();
+  if(!events.length){
+    log.innerHTML='<div class="mcp-empty">尚无本地 MCP 调用。通过工具工作台手动调用，或向本地 Qwen 提问。</div>';
+    return;
+  }
+  events.slice(0,30).forEach(event=>{
+    const row=document.createElement("div");
+    row.className="ln";
+    const time=new Date(event.timestamp).toLocaleTimeString("zh-CN",{hour12:false,timeZone:"Asia/Shanghai"});
+    row.textContent=`[${time}] ${event.success?"✓":"×"} ${event.source==="qwen"?"Qwen":"手动"} · ${event.domain_name} / ${event.tool} · ${event.duration_ms} ms`;
+    row.style.color=event.success?"#15803d":"#b42318";
+    log.appendChild(row);
+  });
+}
+async function refreshTelemetry(){
+  try{
+    const data=await requestMcpGateway("/api/telemetry");
+    mcpTelemetryDomains=data.domains || [];
+    document.getElementById("st-online").textContent=data.probed_servers ?? 0;
+    document.getElementById("st-calls").textContent=data.total_calls ?? 0;
+    document.getElementById("activity-total").textContent=data.total_calls ?? 0;
+    document.getElementById("activity-success").textContent=data.successful_calls ?? 0;
+    document.getElementById("activity-failed").textContent=data.failed_calls ?? 0;
+    document.getElementById("activity-note").hidden=true;
+    renderActivityChart(data);
+    renderTelemetryLog(data.events || []);
+  }catch(error){
+    const note=document.getElementById("activity-note");
+    note.textContent=`读取调用实况失败：${error.message}`;
+    note.hidden=false;
+  }
+}
+async function refreshDashboard(){
+  await refreshTelemetry();
+}
+function setQwenConnectionStatus(label,kind,details=""){
+  const badge=document.getElementById("qwen-connection-status");
+  badge.textContent=label;
+  badge.className=`qwen-status${kind ? ` ${kind}` : ""}`;
+  const detail=document.getElementById("qwen-error-detail");
+  detail.textContent=details;
+  detail.hidden=!details;
+}
+async function toggleQwenFullscreen(){
+  const card=document.querySelector(".qwen-card");
+  try{
+    if(document.fullscreenElement===card){
+      await document.exitFullscreen();
+    }else{
+      if(!card.requestFullscreen) throw new Error("当前浏览器不支持全屏显示。");
+      await card.requestFullscreen();
+    }
+  }catch(error){
+    setQwenConnectionStatus("全屏不可用","error",error.message);
+  }
+}
+document.addEventListener("fullscreenchange",()=>{
+  const active=document.fullscreenElement===document.querySelector(".qwen-card");
+  const button=document.getElementById("qwen-fullscreen-button");
+  button.textContent=active ? "⤢ 退出全屏" : "⛶ 全屏";
+  button.setAttribute("aria-label",active ? "退出 Qwen 全屏" : "全屏显示 Qwen 对话");
+  button.setAttribute("aria-pressed",String(active));
+  requestAnimationFrame(resizeCharts);
+});
+async function refreshOllamaStatus(){
+  const badge=document.getElementById("qwen-connection-status");
+  badge.textContent="正在连接 BioArk…";
+  badge.className="qwen-status";
+  try{
+    const status=await requestMcpGateway("/api/ollama/status");
+    const model=status.model || "未配置";
+    document.getElementById("qwen-model-info").textContent=
+      `Ollama · ${status.base_url} · 模型 ${model}`;
+    if(status.available && status.model_available){
+      setQwenConnectionStatus("BioArk 已就绪","ok");
+    }else{
+      setQwenConnectionStatus(status.available ? "模型未安装" : "本地模型不可用","error",status.error);
+    }
+  }catch(error){
+    document.getElementById("qwen-model-info").textContent="本地模型状态暂不可用";
+    setQwenConnectionStatus("无法连接本地助手","error",`${error.message}\n${gatewayAccessHint(error)}`);
+  }
+}
+function formatQwenClock(value){
+  const date=value ? new Date(value) : new Date();
+  if(Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Shanghai"});
+}
+function appendQwenMeta(container,meta={}){
+  const parts=[];
+  if(meta.time) parts.push(meta.time);
+  if(Number.isFinite(meta.elapsedMs)) parts.push(`用时 ${(meta.elapsedMs/1000).toFixed(1)}s`);
+  if(meta.warning) parts.push(meta.warning);
+  if(!parts.length) return;
+  const metaEl=document.createElement("div");
+  metaEl.className="qwen-meta";
+  parts.forEach((part,index)=>{
+    if(index) {
+      const dot=document.createElement("span");
+      dot.className="qwen-meta-dot";
+      metaEl.appendChild(dot);
+    }
+    const span=document.createElement("span");
+    span.textContent=part;
+    metaEl.appendChild(span);
+  });
+  container.appendChild(metaEl);
+}
+function appendQwenMessage(role,text,toolCalls=[],agentRuns=[],meta={}){
+  const chat=document.getElementById("qwen-chat");
+  const message=document.createElement("div");
+  message.className=`qwen-message ${role}`;
+  const textEl=document.createElement("div");
+  textEl.className="qwen-text";
+  textEl.textContent=text;
+  let body=message;
+  if(role==="assistant"){
+    const avatar=document.createElement("div");
+    avatar.className="qwen-avatar";
+    avatar.textContent="B";
+    avatar.setAttribute("aria-hidden","true");
+    body=document.createElement("div");
+    body.className="qwen-body";
+    body.appendChild(textEl);
+    message.append(avatar,body);
+  }else{
+    message.appendChild(textEl);
+  }
+  if(agentRuns.length){
+    const agents=document.createElement("div");
+    agents.className="qwen-agents";
+    agents.textContent="参与 Agent：" + agentRuns.map(run=>
+      `${run.agent_name || run.agent_id}${run.error?"（执行失败）":""}`
+    ).join("、");
+    body.appendChild(agents);
+  }
+  if(toolCalls.length){
+    const calls=document.createElement("div");
+    calls.className="qwen-tools";
+    calls.textContent="MCP 调用：" + toolCalls.map(call=>
+      `${call.agent_name ? `${call.agent_name} → ` : ""}${call.domain_name || call.domain} / ${call.tool} ${call.success?"成功":"失败"}`
+    ).join("；");
+    body.appendChild(calls);
+  }
+  appendQwenMeta(body,meta);
+  chat.appendChild(message);
+  chat.scrollTop=chat.scrollHeight;
+  return {message,textEl,body};
+}
+function showQwenProgress(stage,detail=""){
+  const progress=document.getElementById("qwen-progress");
+  document.getElementById("qwen-progress-stage").textContent=stage;
+  document.getElementById("qwen-progress-detail").textContent=detail;
+  progress.hidden=false;
+  document.getElementById("qwen-chat").scrollTop=document.getElementById("qwen-chat").scrollHeight;
+}
+async function pollQwenProgress(requestId){
+  while(qwenRequestActive){
+    await new Promise(resolve=>setTimeout(resolve,800));
+    if(!qwenRequestActive) break;
+    if(qwenStreamingText) break;  // 已在逐字输出，不再轮询进度
+    try{
+      const progress=await requestMcpGateway(`/api/chat/status?request_id=${encodeURIComponent(requestId)}`);
+      if(progress.stage==="处理失败"){
+        showQwenProgress(progress.stage,progress.detail);
+      }else if(progress.stage!=="回答完成"){
+        showQwenProgress(progress.stage,progress.detail);
+      }
+    }catch(error){
+      const detail=error.message.includes("404")
+        ? "网关未提供进度接口，请重启本地网关后重试"
+        : error.message;
+      showQwenProgress("进度状态暂不可用",detail);
+    }
+  }
+}
+async function readQwenStream(payload,handlers){
+  const response=await fetch(`${MCP_GATEWAY_BASE}/api/chat`,{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Accept":"text/event-stream"},
+    body:JSON.stringify({...payload,stream:true}),
+  });
+  if(!response.ok){
+    const text=await response.text();
+    let detail=text;
+    try{ detail=JSON.parse(text).error || text; }catch(_){ /* keep raw text */ }
+    throw new Error(`网关返回 HTTP ${response.status}${detail ? `：${detail}` : ""}`);
+  }
+  if(!response.body) throw new Error("当前浏览器不支持流式读取，请升级浏览器后重试。");
+  const reader=response.body.getReader();
+  const decoder=new TextDecoder("utf-8");
+  let buffer="";
+  let finalEvent=null;
+  const handleEvent=raw=>{
+    const line=raw.split("\n").find(item=>item.startsWith("data: "));
+    if(!line) return false;
+    const data=line.slice(6);
+    if(data==="[DONE]") return true;
+    let event;
+    try{ event=JSON.parse(data); }catch(_){ return false; }
+    if(event.type==="delta") handlers.onDelta?.(event.text || "");
+    else if(event.type==="reset") handlers.onReset?.();
+    else if(event.type==="error") throw new Error(event.message || "网关流式返回错误");
+    else if(event.type==="done") finalEvent=event;
+    return false;
+  };
+  while(true){
+    const {done,value}=await reader.read();
+    if(done) break;
+    buffer+=decoder.decode(value,{stream:true});
+    let index;
+    while((index=buffer.indexOf("\n\n"))>=0){
+      const raw=buffer.slice(0,index);
+      buffer=buffer.slice(index+2);
+      if(handleEvent(raw)) return finalEvent;
+    }
+  }
+  return finalEvent;
+}
+async function sendQwenMessage(){
+  const input=document.getElementById("qwen-input");
+  const text=input.value.trim();
+  if(!text) return;
+  const button=document.getElementById("qwen-send-button");
+  qwenRequestActive=true;
+  button.disabled=true;
+  renderQwenConversationList();
+  showQwenProgress("正在提交问题","等待 BioArk 处理");
+  setQwenConnectionStatus("BioArk 正在思考…","");
+  input.value="";
+  input.style.height="auto";
+  const conversation=qwenConversations.find(item=>item.id===activeQwenConversationId);
+  if(!conversation){
+    qwenRequestActive=false;
+    button.disabled=false;
+    renderQwenConversationList();
+    return;
+  }
+  const userMessage={role:"user",content:text,ts:new Date().toISOString()};
+  qwenMessages.push(userMessage);
+  updateQwenConversationTitle(conversation,text);
+  persistQwenConversations();
+  appendQwenMessage("user",text,[],[],{time:formatQwenClock(userMessage.ts)});
+  const requestId=window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  pollQwenProgress(requestId);
+  let streamText="";
+  let streamNode=null;
+  const chat=document.getElementById("qwen-chat");
+  const ensureStreamNode=()=>{
+    if(streamNode) return streamNode;
+    streamNode=appendQwenMessage("assistant","",[],[]);
+    streamNode.textEl.classList.add("streaming");
+    return streamNode;
+  };
+  try{
+    const result=await readQwenStream({
+      messages:qwenMessages.slice(-20).map(message=>({role:message.role,content:message.content})),
+      request_id:requestId,
+    },{
+      onDelta(delta){
+        qwenStreamingText=true;
+        document.getElementById("qwen-progress").hidden=true;
+        const node=ensureStreamNode();
+        streamText+=delta;
+        node.textEl.textContent=streamText;
+        chat.scrollTop=chat.scrollHeight;
+      },
+      onReset(){
+        streamText="";
+        if(streamNode) streamNode.textEl.textContent="";
+      },
+    });
+    const answer=(result && result.answer) || streamText || "模型没有返回文本。";
+    const toolCalls=(result && result.tool_calls) || [];
+    const agentRuns=(result && result.agent_runs) || [];
+    const warning=(result && result.warning) || "";
+    const elapsedMs=result && Number.isFinite(result.elapsed_ms) ? result.elapsed_ms : undefined;
+    const ts=new Date().toISOString();
+    if(streamNode) streamNode.message.remove();
+    appendQwenMessage("assistant",answer,toolCalls,agentRuns,{
+      time:formatQwenClock(ts),elapsedMs,warning,
+    });
+    const assistantMessage={
+      role:"assistant",
+      content:answer,
+      ts,
+      ...(Number.isFinite(elapsedMs) ? {elapsedMs} : {}),
+      ...(warning ? {warning} : {}),
+      toolCalls,
+      agentRuns,
+    };
+    qwenMessages.push(assistantMessage);
+    conversation.updatedAt=ts;
+    persistQwenConversations();
+    document.getElementById("qwen-progress").hidden=true;
+    setQwenConnectionStatus("BioArk 已就绪","ok");
+    document.getElementById("qwen-error-detail").hidden=true;
+  }catch(error){
+    if(streamNode) streamNode.message.remove();
+    if(qwenMessages[qwenMessages.length-1]===userMessage) qwenMessages.pop();
+    persistQwenConversations();
+    renderQwenConversation();
+    appendQwenMessage("error",`调用失败：${error.message}`,[],[],{time:formatQwenClock()});
+    document.getElementById("qwen-progress").hidden=true;
+    input.value=text;
+    input.style.height="auto";
+    input.style.height=`${Math.min(input.scrollHeight,200)}px`;
+    setQwenConnectionStatus("BioArk 调用失败","error",error.message);
+    await refreshOllamaStatus();
+    if(!document.getElementById("qwen-error-detail").textContent)
+      setQwenConnectionStatus("BioArk 调用失败","error",error.message);
+  }finally{
+    qwenRequestActive=false;
+    qwenStreamingText=false;
+    button.disabled=false;
+    renderQwenConversationList();
+    await refreshTelemetry();
+  }
+}
+
+/* ================= 架构浮层 ================= */
+function showArch(){ document.getElementById("overlay").classList.add("show"); }
+function hideArch(){ document.getElementById("overlay").classList.remove("show"); }
+
+/* ================= 资源逐项审计实况 ================= */
+const AUDIT_STATUS_LABEL={reachable:"可访问",request_error:"请求错误",auth_required:"权限拦截",not_found:"未找到",server_error:"服务器错误",http_error:"HTTP错误",rate_limited:"访问限流",missing_or_invalid_url:"链接缺失/无效"};
+function showResourceAudit(){
+  const rows=window.RESOURCE_AUDIT_DATA||[];
+  const counts=rows.reduce((a,r)=>(a[r.status]=(a[r.status]||0)+1,a),{});
+  const top=[['总资源',rows.length],['可访问',counts.reachable||0],['请求错误',counts.request_error||0],['权限拦截',counts.auth_required||0],['404 / 410',counts.not_found||0]];
+  document.getElementById('audit-kpis').innerHTML=top.map(x=>`<div class="audit-kpi"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
+  const colors={reachable:'#22c55e',request_error:'#64748b',auth_required:'#f59e0b',not_found:'#ef4444',server_error:'#fb7185',http_error:'#a78bfa',rate_limited:'#38bdf8'};
+  document.getElementById('audit-bars').innerHTML=Object.entries(counts).map(([k,v])=>`<div class="audit-bar" title="${AUDIT_STATUS_LABEL[k]||k}: ${v}" style="width:${v/rows.length*100}%;background:${colors[k]||'#94a3b8'}"></div>`).join('');
+  const select=document.getElementById('audit-status');
+  select.innerHTML='<option value="">全部状态</option>'+Object.keys(counts).map(k=>`<option value="${k}">${AUDIT_STATUS_LABEL[k]||k} (${counts[k]})</option>`).join('');
+  document.getElementById('resource-audit-overlay').classList.add('show');renderAuditRows();
+}
+function hideResourceAudit(){document.getElementById('resource-audit-overlay').classList.remove('show');}
+function renderAuditRows(){
+  const q=(document.getElementById('audit-search').value||'').toLowerCase();
+  const st=document.getElementById('audit-status').value;
+  const rows=(window.RESOURCE_AUDIT_DATA||[]).filter(r=>(!st||r.status===st)&&(!q||[r.name,r.domain,r.mcp,r.url].join(' ').toLowerCase().includes(q)));
+  document.getElementById('audit-count').textContent=`${rows.length} 条结果（最多显示 100 条）`;
+  document.getElementById('audit-tbody').innerHTML=rows.slice(0,100).map(r=>`<tr><td>${escHtml(r.name)}</td><td>${escHtml(r.domain)}<br><code>${escHtml(r.mcp)}</code></td><td>${escHtml(r.priority)}</td><td><span class="status-pill">${AUDIT_STATUS_LABEL[r.status]||r.status}</span></td><td>${escHtml(r.http||'—')}</td><td>${r.url?`<a href="https://${escHtml(r.url.replace(/^https?:\/\//,''))}" target="_blank" rel="noopener">打开</a>`:'—'}</td></tr>`).join('');
+}
+function escHtml(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function gatewayAccessHint(error){
+  if(location.protocol==="file:") return "请双击项目目录中的 start_dashboard.bat 启动网关并自动打开页面。";
+  return `请启动本地网关（python -m web_gateway）：${error.message}`;
+}
+
+/* ================= 启动 ================= */
+initializeQwenConversations();
+refreshOllamaStatus();
+setInterval(()=>{
+  const clock=document.getElementById("clock");
+  if(clock) clock.textContent = new Date().toLocaleTimeString("zh-CN",{hour12:false,timeZone:"Asia/Shanghai"});
+},1000);
+setInterval(()=>{
+  if(document.querySelector(".app").classList.contains("workspace-mode")) refreshTelemetry();
+},10000);
+setInterval(()=>{
+  if(!document.getElementById("qwen-send-button").disabled) refreshOllamaStatus();
+},30000);
+window.addEventListener("resize", ()=>{
+  if(document.querySelector(".app").classList.contains("workspace-mode")){
+    constrainColumnWidths();
+    if(chart) chart.resize();
+    if(activityChart && !document.getElementById("activity-view").hidden) activityChart.resize();
+  }
+});
+document.getElementById("qwen-input").addEventListener("input",event=>{
+  const box=event.target;
+  box.style.height="auto";
+  box.style.height=`${Math.min(box.scrollHeight,200)}px`;
+});
+document.getElementById("qwen-input").addEventListener("keydown",event=>{
+  if(event.key==="Enter" && !event.shiftKey && !event.isComposing){
+    event.preventDefault();
+    sendQwenMessage();
+  }
+});
+</script>
+</body>
+</html>

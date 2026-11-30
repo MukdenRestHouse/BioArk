@@ -1,0 +1,142 @@
+{
+  "started_at": "2026-11-18T02:18:12.122462+00:00",
+  "status": "completed",
+  "model": "qwen3:4b",
+  "method": "Each fixed source-specific prompt is run once without MCP tools, then once with only its source domain enabled. Tool execution and returned-data markers are recorded; this is a small integration benchmark, not a full answer-quality study.",
+  "cases": [
+    {
+      "id": "world-bank",
+      "source": "World Bank",
+      "expected_tool": "get_world_bank_indicator",
+      "prompt": "请查询 World Bank API 中中国（CHN）的 SP.POP.TOTL 人口指标，查询范围限定为 2020:2025，列出返回的各年份及对应数值，并注明数据来源和检索时间。",
+      "baseline": {
+        "answer": "很抱歉，由于当前系统中没有可用的 MCP 工具，我无法执行 World Bank API 的查询操作。因此，我无法提供 2020-2025 年中国（CHN）的 SP.POP.TOTL 人口指标数据，包括各年份数值、数据来源或检索时间。\n\n**说明**：  \n- 世界银行（World Bank）的官方 API 通常需要实时调用，但本系统当前无法连接或使用任何外部检索工具（包括 World Bank API）。  \n- 2020-2025 年的数据范围中，2025 年属于未来年份，World Bank 通常不发布未来数据（仅提供历史数据至最新年份），因此即使有查询权限，该范围也可能不完整。  \n- 作为本地智能助手，我无法编造或推测任何具体数值（例如 2020-2025 的人口数据），以避免提供不准确信息。\n\n**建议**：  \n您可直接访问 [World Bank 官方数据平台](https://data.worldbank.org/) 或使用 World Bank API 官方文档（[API 文档链接](https://api.worldbank.org/v2/country/CHN/indicator/SP.POP.TOTL?format=json&date=2020-2025)）进行查询。若需进一步帮助，例如解释数据含义或指导查询步骤，请随时告知。  \n\n（注：本响应严格基于系统限制，不涉及任何工具调用或虚构内容。）",
+        "warning": null
+      },
+      "with_mcp": {
+        "answer": "根据世界银行（World Bank）Open Data API查询结果，中国（CHN）2020-2025年总人口（SP.POP.TOTL）数据如下：\n\n- **2020年**：1,411,100,000  \n- **2021年**：1,412,360,000  \n- **2022年**：1,412,175,000  \n- **2023年**：1,410,710,000  \n- **2024年**：1,408,975,000  \n- **2025年**：1,406,585,000  \n\n**数据说明**：  \n1. 本数据来源于世界银行官方API（`https://api.worldbank.org/v2/country/CHN/indicator/SP.POP.TOTL`）；  \n2. 检索时间：2026年11月18日 02:18:52 UTC；  \n3. 2025年数据为世界银行预测值，实际人口可能因统计时效性存在微小偏差。  \n\n（注：数值单位为国际标准人口计数单位，10^9为10亿）",
+        "warning": null,
+        "tool_calls": [
+          {
+            "domain": "public-environmental-health",
+            "domain_name": "公共卫生与健康环境 MCP",
+            "tool": "get_world_bank_indicator",
+            "success": true,
+            "executed": true
+          }
+        ],
+        "successful_expected_tool": true,
+        "usable_source_data_returned": true,
+        "returned_evidence_markers": [
+          "1406585000",
+          "1408975000",
+          "1410710000",
+          "1411100000",
+          "1412175000",
+          "1412360000",
+          "2020",
+          "2021",
+          "2022",
+          "2023",
+          "2024",
+          "2025"
+        ],
+        "answer_contains_returned_marker": true,
+        "tool_results": [
+          {
+            "domain": "public-environmental-health",
+            "tool": "get_world_bank_indicator",
+            "arguments": {
+              "indicator": "SP.POP.TOTL",
+              "country": "CHN",
+              "date_range": "2020:2025"
+            },
+            "success": true,
+            "content": [
+              {
+                "type": "json",
+                "value": {
+                  "country": "CHN",
+                  "indicator": "SP.POP.TOTL",
+                  "provenance": {
+                    "source_id": "world_bank",
+                    "source_version": "API v2",
+                    "retrieved_at": "2026-11-18T02:18:52.674171+00:00",
+                    "source_url": "https://api.worldbank.org/v2/country/CHN/indicator/SP.POP.TOTL"
+                  },
+                  "results": [
+                    {
+                      "country": "China",
+                      "countryiso3code": "CHN",
+                      "indicator": "Population, total",
+                      "date": "2025",
+                      "value": 1406585000,
+                      "source": "World Bank",
+                      "source_url": "https://api.worldbank.org/v2/country/CHN/indicator/SP.POP.TOTL"
+                    },
+                    {
+                      "country": "China",
+                      "countryiso3code": "CHN",
+                      "indicator": "Population, total",
+                      "date": "2024",
+                      "value": 1408975000,
+                      "source": "World Bank",
+                      "source_url": "https://api.worldbank.org/v2/country/CHN/indicator/SP.POP.TOTL"
+                    },
+                    {
+                      "country": "China",
+                      "countryiso3code": "CHN",
+                      "indicator": "Population, total",
+                      "date": "2023",
+                      "value": 1410710000,
+                      "source": "World Bank",
+                      "source_url": "https://api.worldbank.org/v2/country/CHN/indicator/SP.POP.TOTL"
+                    },
+                    {
+                      "country": "China",
+                      "countryiso3code": "CHN",
+                      "indicator": "Population, total",
+                      "date": "2022",
+                      "value": 1412175000,
+                      "source": "World Bank",
+                      "source_url": "https://api.worldbank.org/v2/country/CHN/indicator/SP.POP.TOTL"
+                    },
+                    {
+                      "country": "China",
+                      "countryiso3code": "CHN",
+                      "indicator": "Population, total",
+                      "date": "2021",
+                      "value": 1412360000,
+                      "source": "World Bank",
+                      "source_url": "https://api.worldbank.org/v2/country/CHN/indicator/SP.POP.TOTL"
+                    },
+                    {
+                      "country": "China",
+                      "countryiso3code": "CHN",
+                      "indicator": "Population, total",
+                      "date": "2020",
+                      "value": 1411100000,
+                      "source": "World Bank",
+                      "source_url": "https://api.worldbank.org/v2/country/CHN/indicator/SP.POP.TOTL"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "mechanical_signal": "returned evidence marker appears in answer",
+      "elapsed_seconds": 61.5
+    }
+  ],
+  "finished_at": "2026-11-18T02:19:13.637793+00:00",
+  "elapsed_seconds": 61.5,
+  "summary": {
+    "case_count": 1,
+    "baseline_success_count": 1,
+    "mcp_successful_expected_tool_count": 1,
+    "mcp_answer_contains_returned_marker_count": 1,
+    "mcp_usable_source_data_returned_count": 1
+  }
+}

@@ -1,0 +1,67 @@
+<Slide style={{ width: 1280, height: 720, padding: '0 60px', background: '#FFFFFF', display: 'flex', flexDirection: 'column', fontFamily: 'Noto Sans SC' }}>
+  <Box style={{ height: 64, width: '100%', background: '#1E4FA8', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: '0 26px' }}>
+    <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#FFFFFF' }}>MCP 工具扩展</Text>
+    <Text style={{ fontSize: 16, color: '#B9CCEA' }}>04 · Tools</Text>
+  </Box>
+
+  <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', paddingTop: 22, paddingBottom: 14 }}>
+    <Text style={{ fontSize: 17, color: '#4A5568', marginBottom: 14, lineHeight: 1.5 }}>
+      当前共 <span style={{ color: '#1E4FA8', fontWeight: 'bold' }}>13 个 MCP 服务</span>、<span style={{ color: '#1E4FA8', fontWeight: 'bold' }}>44 个工具定义</span>；8 个业务域中 3 个带外部实时工具。本周重点新增如下：
+    </Text>
+
+    <Table
+      style={{ width: '100%', height: 360 }}
+      defaultTextStyle={{ fontSize: 17, textAlign: 'left', color: '#1A2230' }}
+      defaultCellStyle={{
+        border: {
+          left: { width: 0, color: '#FFFFFF' },
+          right: { width: 0, color: '#FFFFFF' },
+          top: { width: 0, color: '#FFFFFF' },
+          bottom: { width: 1, color: '#E5E7EB' }
+        },
+        padding: '10px 14px'
+      }}
+      cells={[
+        [
+          { text: 'MCP 服务', textStyle: { bold: true, color: '#FFFFFF', fontSize: 17 }, cellStyle: { background: { color: '#1E4FA8' }, border: { bottom: { width: 0, color: '#1E4FA8' } } } },
+          { text: '工具数', textStyle: { bold: true, color: '#FFFFFF', fontSize: 17, textAlign: 'center' }, cellStyle: { background: { color: '#1E4FA8' }, border: { bottom: { width: 0, color: '#1E4FA8' } } } },
+          { text: '关键能力', textStyle: { bold: true, color: '#FFFFFF', fontSize: 17 }, cellStyle: { background: { color: '#1E4FA8' }, border: { bottom: { width: 0, color: '#1E4FA8' } } } }
+        ],
+        [
+          { text: '资源目录诊断', textStyle: { bold: true } },
+          { text: '12', textStyle: { color: '#1E4FA8', bold: true, textAlign: 'center' } },
+          '分类筛选、可调用性诊断、能力覆盖报告'
+        ],
+        [
+          { text: '资源利用桥', textStyle: { bold: true }, cellStyle: { background: { color: '#F7F9FC' } } },
+          { text: '6', textStyle: { color: '#1E4FA8', bold: true, textAlign: 'center' }, cellStyle: { background: { color: '#F7F9FC' } } },
+          { text: '按任务找资源、行动方案、目录导出', cellStyle: { background: { color: '#F7F9FC' } } }
+        ],
+        [
+          { text: '资源自治（三 Agent）', textStyle: { bold: true } },
+          { text: '7', textStyle: { color: '#1E4FA8', bold: true, textAlign: 'center' } },
+          '缺口发现、候选评估、脚手架、健康监控'
+        ],
+        [
+          { text: '联网检索', textStyle: { bold: true }, cellStyle: { background: { color: '#F7F9FC' } } },
+          { text: '8', textStyle: { color: '#1E4FA8', bold: true, textAlign: 'center' }, cellStyle: { background: { color: '#F7F9FC' } } },
+          { text: 'Europe PMC / OpenAlex 文献、DuckDuckGo、Yahoo 行情', cellStyle: { background: { color: '#F7F9FC' } } }
+        ],
+        [
+          { text: '已学 Agent 复用', textStyle: { bold: true } },
+          { text: '2', textStyle: { color: '#1E4FA8', bold: true, textAlign: 'center' } },
+          '列出 / 调用已批准的可复用 Agent'
+        ]
+      ]}
+    />
+
+    <Box style={{ marginTop: 16, background: '#E8EFF8', borderLeft: '4px solid #1E4FA8', padding: '11px 18px' }}>
+      <Text style={{ fontSize: 18, color: '#1A2230' }}>工具从「固定几个源」扩展到「可按任务检索、诊断、并登记缺口」，是自进化的入口。</Text>
+    </Box>
+  </Box>
+
+  <Box style={{ height: 24, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>BioArk · 本周进展汇报</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>05 / 10</Text>
+  </Box>
+</Slide>

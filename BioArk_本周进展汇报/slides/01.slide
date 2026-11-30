@@ -1,0 +1,18 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', position: 'relative', fontFamily: 'Noto Sans SC' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Box style={{ position: 'absolute', top: 96, left: 0, width: 1280, height: 1, background: '#E8EFF8' }} />
+  <Box style={{ position: 'absolute', top: 150, left: 80, width: 6, height: 286, background: '#1E4FA8' }} />
+  <Box style={{ position: 'absolute', top: 150, left: 112, width: 1020, display: 'flex', flexDirection: 'column' }}>
+    <Text style={{ fontSize: 18, color: '#3D7BD9', letterSpacing: 2, fontWeight: 'bold' }}>组会汇报 · 2026-11-25</Text>
+    <Text style={{ fontSize: 60, fontWeight: 'bold', color: '#1A2230', lineHeight: 1.22, marginTop: 20 }}>BioArk 本周进展汇报</Text>
+    <Text style={{ fontSize: 24, color: '#4A5568', marginTop: 16 }}>全球生物医药大健康资源智能体系统</Text>
+    <Box style={{ width: 560, height: 1, background: '#D6DCE5', marginTop: 38 }} />
+    <Text style={{ fontSize: 17, color: '#8B97A8', marginTop: 26, lineHeight: 1.7 }}>
+      资源自治 · MCP 工具扩展 · 驾驶舱重构 · 本地模型切换
+    </Text>
+  </Box>
+  <Box style={{ position: 'absolute', bottom: 64, left: 112, display: 'flex', flexDirection: 'row', gap: 56 }}>
+    <Text style={{ fontSize: 15, color: '#8B97A8' }}>汇报人：________</Text>
+    <Text style={{ fontSize: 15, color: '#8B97A8' }}>2026 年 11 月 25 日</Text>
+  </Box>
+</Slide>

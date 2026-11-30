@@ -1,0 +1,15 @@
+default_provider: ollama
+ollama:
+  base_url: http://127.0.0.1:11434
+  model: qwen3.5:9b  # 改成 `ollama list` 显示的实际模型名
+  # 本地运行时选项（由 web_gateway._ollama_chat_options 读取，可用同名环境变量覆盖）：
+  #   GLOBALBRAIN_OLLAMA_NUM_CTX: 默认 16384。Ollama 默认 4096，主 prompt+工具 schema+历史
+  #     会把上下文占满，qwen3.5 的思考 token 挤掉 content，导致前端显示"模型没有返回文本"。
+  #   GLOBALBRAIN_OLLAMA_THINK: 默认 false。关闭 thinking，答案直接进 content，也更快。
+  #   GLOBALBRAIN_OLLAMA_NUM_PREDICT: 默认 2048。单次生成 token 上限，仅作失控保护；
+  #   设得太低会导致回答在句子中间被截断（Ollama 返回 done_reason=length）。
+  #   GLOBALBRAIN_OLLAMA_KEEP_ALIVE: 默认 30m。模型驻留时间，避免每次提问重新加载。
+  num_ctx: 16384
+  think: false
+  num_predict: 2048
+  keep_alive: 30m

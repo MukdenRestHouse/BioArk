@@ -1,0 +1,7 @@
+source_workbook: resource.xlsx
+registry_sheet: 资源总表（619项）
+default_connector_status: 未评估
+notes:
+  - 资源目录记录不等于资源已接入
+  - 每项资源需核验官方入口、许可、认证、限流、更新频率
+  - API实时查询、批量数据ETL、软件库安装、模型推理应使用不同接入模式

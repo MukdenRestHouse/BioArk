@@ -1,0 +1,377 @@
+import json
+import unittest
+from unittest.mock import patch
+
+from mcp_servers import internet_research_server as internet
+
+
+class FakeResponse:
+    def __init__(self, payload, content=b"{}", text=None, headers=None, url=None):
+        self.payload = payload
+        self.content = content
+        self.text = text if text is not None else content.decode("utf-8", "replace")
+        self.headers = headers or {}
+        if url is not None:
+            self.url = url
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return self.payload
+
+
+class FakeClient:
+    response = None
+    requests = []
+
+    def __init__(self, **kwargs):
+        self.options = kwargs
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_args):
+        return False
+
+    async def get(self, url, params=None):
+        self.requests.append((url, params, self.options))
+        return self.response
+
+
+class RoutingFakeClient:
+    """Fake httpx client that returns a per-URL response so multi-source fallback can be tested."""
+
+    routes = []
+    requests = []
+
+    def __init__(self, **kwargs):
+        self.options = kwargs
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_args):
+        return False
+
+    async def get(self, url, params=None):
+        self.requests.append((url, params, self.options))
+        for fragment, outcome in self.routes:
+            if fragment in url:
+                if isinstance(outcome, Exception):
+                    raise outcome
+                return outcome
+        raise RuntimeError(f"no fake route for {url}")
+
+
+def _tencent_payload(price="354.07", previous="349.08", change="4.99", percent="1.43"):
+    fields = [
+        "200", "苹果", "AAPL.OQ", price, previous, "348.06", "41270446",
+        "0", "0", "353.84", "80", "0", "0", "0", "0", "0", "0", "0", "0",
+        "353.88", "200", "0", "0", "0", "0", "0", "0", "0", "0", "",
+        "2026-11-24 16:00:02", change, percent, "354.40", "345.88", "USD",
+        "41270446", "14553316550",
+    ]
+    body = "~".join(fields)
+    return 'v_usAAPL="' + body + '";'
+
+
+class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_europe_pmc_search_returns_abstract_and_source_link(self):
+        FakeClient.requests = []
+        FakeClient.response = FakeResponse(
+            {
+                "resultList": {
+                    "result": [
+                        {
+                            "title": "A study",
+                            "abstractText": "Study abstract",
+                            "authorString": "A Researcher",
+                            "pubYear": "2025",
+                            "pmid": "12345",
+                        }
+                    ]
+                }
+            }
+        )
+        with patch.object(internet.httpx, "AsyncClient", FakeClient):
+            payload = json.loads(await internet.search_europe_pmc("example disease", 3))
+
+        self.assertEqual(payload["source"], "Europe PMC")
+        self.assertEqual(payload["results"][0]["abstract"], "Study abstract")
+        self.assertEqual(payload["results"][0]["source_url"], "https://europepmc.org/article/MED/12345")
+        self.assertIn("not a systematic review", payload["limitations"])
+        url, params, options = FakeClient.requests[0]
+        self.assertEqual(url, internet.EUROPE_PMC_API)
+        self.assertEqual(params["pageSize"], 3)
+        self.assertFalse(options["follow_redirects"])
+
+    async def test_crossref_search_returns_doi_metadata(self):
+        FakeClient.requests = []
+        FakeClient.response = FakeResponse(
+            {
+                "message": {
+                    "items": [
+                        {
+                            "title": ["A cross-disciplinary study"],
+                            "author": [{"given": "Ada", "family": "Researcher"}],
+                            "published-print": {"date-parts": [[2024, 5]]},
+                            "DOI": "10.1234/example",
+                        }
+                    ]
+                }
+            }
+        )
+        with patch.object(internet.httpx, "AsyncClient", FakeClient):
+            payload = json.loads(await internet.search_crossref("health data", 2))
+
+        self.assertEqual(payload["source"], "Crossref")
+        self.assertEqual(payload["results"][0]["authors"], ["Ada Researcher"])
+        self.assertEqual(payload["results"][0]["year"], 2024)
+        self.assertEqual(payload["results"][0]["source_url"], "https://doi.org/10.1234/example")
+        self.assertEqual(FakeClient.requests[0][0], internet.CROSSREF_API)
+
+    async def test_search_rejects_empty_or_unbounded_inputs_before_network(self):
+        FakeClient.requests = []
+        with patch.object(internet.httpx, "AsyncClient", FakeClient):
+            with self.assertRaisesRegex(ValueError, "query must contain"):
+                await internet.search_europe_pmc(" ")
+            with self.assertRaisesRegex(ValueError, "limit must be"):
+                await internet.search_crossref("world", 11)
+        self.assertEqual(FakeClient.requests, [])
+
+    async def test_openalex_search_returns_metadata_and_doi(self):
+        FakeClient.requests = []
+        FakeClient.response = FakeResponse(
+            {
+                "results": [
+                    {
+                        "title": "A research work",
+                        "publication_year": 2025,
+                        "doi": "https://doi.org/10.1234/example",
+                        "cited_by_count": 12,
+                        "primary_location": {"source": {"display_name": "Journal X"}},
+                        "authorships": [{"author": {"display_name": "Ada Researcher"}}],
+                    }
+                ]
+            }
+        )
+        with patch.object(internet.httpx, "AsyncClient", FakeClient):
+            payload = json.loads(await internet.search_openalex("health policy", 2))
+        self.assertEqual(payload["source"], "OpenAlex")
+        self.assertEqual(payload["results"][0]["doi"], "10.1234/example")
+        self.assertEqual(payload["results"][0]["authors"], ["Ada Researcher"])
+        self.assertEqual(payload["results"][0]["venue"], "Journal X")
+        self.assertEqual(FakeClient.requests[0][0], internet.OPENALEX_API)
+
+    async def test_wikipedia_search_strips_snippet_html(self):
+        FakeClient.requests = []
+        FakeClient.response = FakeResponse(
+            {
+                "query": {
+                    "search": [
+                        {
+                            "title": "Public health",
+                            "snippet": '<span class="searchmatch">Public health</span> is health.',
+                        }
+                    ]
+                }
+            }
+        )
+        with patch.object(internet.httpx, "AsyncClient", FakeClient):
+            payload = json.loads(await internet.search_wikipedia("public health", 1))
+        self.assertEqual(payload["results"][0]["snippet"], "Public health is health.")
+        self.assertIn("Public_health", payload["results"][0]["source_url"])
+        self.assertEqual(FakeClient.requests[0][0], internet.WIKIPEDIA_API)
+
+    async def test_page_reader_rejects_unsafe_urls_before_network(self):
+        FakeClient.requests = []
+        with patch.object(internet.httpx, "AsyncClient", FakeClient):
+            for unsafe in ("http://example.org", "https://127.0.0.1", "https://localhost/x"):
+                with self.subTest(unsafe=unsafe), self.assertRaises(ValueError):
+                    await internet.read_public_page(unsafe)
+        self.assertEqual(FakeClient.requests, [])
+
+    async def test_page_reader_limits_redirects_and_returns_plain_text(self):
+        FakeClient.requests = []
+        FakeClient.response = FakeResponse(
+            None,
+            text='<html><head><title>Test Page</title><style>x{}</style></head>'
+            '<body><p>Hello <b>world</b>.</p><script>alert(1)</script></body></html>',
+            headers={"content-type": "text/html; charset=utf-8"},
+        )
+        with (
+            patch.object(internet.httpx, "AsyncClient", FakeClient),
+            patch.object(internet, "_resolves_public_host", return_value=True),
+        ):
+            payload = json.loads(await internet.read_public_page("https://example.org/page", 500))
+        self.assertEqual(payload["title"], "Test Page")
+        self.assertEqual(payload["text"], "Hello world .")
+        self.assertNotIn("alert", payload["text"])
+        self.assertTrue(FakeClient.requests[0][2]["follow_redirects"])
+        self.assertEqual(FakeClient.requests[0][2]["max_redirects"], 3)
+        self.assertIn("User-Agent", FakeClient.requests[0][2]["headers"])
+
+    async def test_duckduckgo_returns_abstract_and_related_topics(self):
+        FakeClient.requests = []
+        FakeClient.response = FakeResponse(
+            {
+                "Heading": "Python",
+                "AbstractText": "Python is a programming language.",
+                "AbstractSource": "Wikipedia",
+                "AbstractURL": "https://en.wikipedia.org/wiki/Python",
+                "RelatedTopics": [
+                    {"Text": "Python <b>software</b>", "FirstURL": "https://example.org/a"},
+                    {"Topics": [{"Text": "Nested topic", "FirstURL": "https://example.org/b"}]},
+                ],
+            }
+        )
+        with patch.object(internet.httpx, "AsyncClient", FakeClient):
+            payload = json.loads(await internet.search_duckduckgo("python", 3))
+        self.assertEqual(payload["source"], "DuckDuckGo Instant Answer API")
+        kinds = [item["kind"] for item in payload["results"]]
+        self.assertEqual(kinds, ["abstract", "related_topic", "related_topic"])
+        self.assertEqual(payload["results"][1]["text"], "Python software")
+        self.assertEqual(payload["results"][2]["text"], "Nested topic")
+        self.assertIn("not a full web index", payload["limitations"])
+        url, params, options = FakeClient.requests[0]
+        self.assertEqual(url, internet.DUCKDUCKGO_API)
+        self.assertEqual(params["format"], "json")
+        self.assertEqual(params["no_html"], 1)
+        self.assertFalse(options["follow_redirects"])
+
+    async def test_duckduckgo_empty_abstract_and_input_validation(self):
+        FakeClient.requests = []
+        FakeClient.response = FakeResponse({"AbstractText": "", "RelatedTopics": []})
+        with patch.object(internet.httpx, "AsyncClient", FakeClient):
+            payload = json.loads(await internet.search_duckduckgo("obscure topic", 5))
+            self.assertEqual(payload["count"], 0)
+            with self.assertRaisesRegex(ValueError, "query must contain"):
+                await internet.search_duckduckgo(" ")
+            with self.assertRaisesRegex(ValueError, "limit must be"):
+                await internet.search_duckduckgo("x", 0)
+        self.assertEqual(len(FakeClient.requests), 1)
+
+    async def test_finance_quote_prefers_tencent_snapshot(self):
+        RoutingFakeClient.requests = []
+        RoutingFakeClient.routes = [
+            ("qt.gtimg.cn", FakeResponse(None, content=_tencent_payload().encode("gbk"))),
+        ]
+        with patch.object(internet.httpx, "AsyncClient", RoutingFakeClient):
+            payload = json.loads(await internet.finance_quote("aapl"))
+        self.assertEqual(payload["symbol"], "AAPL.OQ")
+        self.assertEqual(payload["name"], "苹果")
+        self.assertEqual(payload["price"], 354.07)
+        self.assertEqual(payload["previous_close"], 349.08)
+        self.assertEqual(payload["change"], 4.99)
+        self.assertEqual(payload["change_percent"], 1.43)
+        self.assertEqual(payload["currency"], "USD")
+        self.assertEqual(payload["day_high"], 354.40)
+        self.assertEqual(payload["day_low"], 345.88)
+        self.assertEqual(payload["market_time"], "2026-11-24 16:00:02")
+        self.assertIn("Tencent Finance", payload["source"])
+        self.assertIn("may be delayed", payload["limitations"])
+        self.assertNotIn("failed_sources", payload)
+        self.assertEqual(len(RoutingFakeClient.requests), 1)
+        self.assertEqual(RoutingFakeClient.requests[0][0], "https://qt.gtimg.cn/q=usAAPL")
+
+    async def test_finance_quote_falls_back_to_yahoo_when_chinese_sources_fail(self):
+        RoutingFakeClient.requests = []
+        RoutingFakeClient.routes = [
+            ("qt.gtimg.cn", RuntimeError("Tencent blocked")),
+            ("hq.sinajs.cn", RuntimeError("Sina blocked")),
+            (
+                "query1.finance.yahoo.com",
+                FakeResponse(
+                    {
+                        "chart": {
+                            "result": [
+                                {
+                                    "meta": {
+                                        "symbol": "AAPL",
+                                        "shortName": "Apple Inc.",
+                                        "fullExchangeName": "NMS",
+                                        "currency": "USD",
+                                        "regularMarketPrice": 200.0,
+                                        "chartPreviousClose": 190.0,
+                                        "regularMarketTime": 1730000000,
+                                    },
+                                    "timestamp": [1730000000, 1730086400],
+                                    "indicators": {"quote": [{"close": [190.0, 200.0]}]},
+                                }
+                            ],
+                            "error": None,
+                        }
+                    }
+                ),
+            ),
+        ]
+        with patch.object(internet.httpx, "AsyncClient", RoutingFakeClient):
+            payload = json.loads(await internet.finance_quote("AAPL", "5d"))
+        self.assertEqual(payload["price"], 200.0)
+        self.assertEqual(payload["change"], 10.0)
+        self.assertEqual(payload["change_percent"], 5.2632)
+        self.assertEqual(len(payload["recent_closes"]), 2)
+        self.assertEqual(len(payload["failed_sources"]), 2)
+        url, params, _ = RoutingFakeClient.requests[-1]
+        self.assertEqual(url, f"{internet.YAHOO_FINANCE_CHART_API}/AAPL")
+        self.assertEqual(params, {"interval": "1d", "range": "5d"})
+
+    async def test_finance_quote_reports_all_sources_failing(self):
+        RoutingFakeClient.requests = []
+        RoutingFakeClient.routes = [
+            ("qt.gtimg.cn", RuntimeError("Tencent blocked")),
+            ("hq.sinajs.cn", RuntimeError("Sina blocked")),
+            ("query1.finance.yahoo.com", RuntimeError("Yahoo 403")),
+        ]
+        with patch.object(internet.httpx, "AsyncClient", RoutingFakeClient):
+            with self.assertRaisesRegex(RuntimeError, "所有公开行情源均未返回"):
+                await internet.finance_quote("NOTREAL")
+        self.assertEqual(len(RoutingFakeClient.requests), 3)
+
+    def test_tencent_code_mapping_covers_cn_hk_us_and_indices(self):
+        self.assertEqual(internet._tencent_code("AAPL"), "usAAPL")
+        self.assertEqual(internet._tencent_code("600519"), "sh600519")
+        self.assertEqual(internet._tencent_code("000001"), "sz000001")
+        self.assertEqual(internet._tencent_code("00700"), "hk00700")
+        self.assertEqual(internet._tencent_code("SH000001"), "sh000001")
+
+    async def test_finance_quote_rejects_unsafe_symbols_and_bad_range(self):
+        FakeClient.requests = []
+        with patch.object(internet.httpx, "AsyncClient", FakeClient):
+            for unsafe in ("../../etc/passwd", "AAPL?x=1", "a/b", "A APL", ""):
+                with self.subTest(unsafe=unsafe), self.assertRaises(ValueError):
+                    await internet.finance_quote(unsafe)
+            with self.assertRaisesRegex(ValueError, "range must be"):
+                await internet.finance_quote("AAPL", "100y")
+        self.assertEqual(FakeClient.requests, [])
+
+    async def test_read_finance_page_uses_fixed_host_and_rejects_redirect(self):
+        FakeClient.requests = []
+        FakeClient.response = FakeResponse(
+            None,
+            text="<html><head><title>Google Finance: AAPL</title></head>"
+            "<body><p>Apple shares <b>rose</b> today.</p><script>x()</script></body></html>",
+            headers={"content-type": "text/html; charset=utf-8"},
+        )
+        with patch.object(internet.httpx, "AsyncClient", FakeClient):
+            payload = json.loads(await internet.read_finance_page("aapl", "google", 500))
+            self.assertEqual(payload["title"], "Google Finance: AAPL")
+            self.assertIn("Apple shares rose today.", payload["text"])
+            self.assertNotIn("x()", payload["text"])
+            self.assertEqual(
+                FakeClient.requests[0][0],
+                internet.GOOGLE_FINANCE_QUOTE_URL.format(symbol="AAPL"),
+            )
+            with self.assertRaisesRegex(ValueError, "provider must be"):
+                await internet.read_finance_page("AAPL", "bing")
+            FakeClient.response = FakeResponse(
+                None, text="<html></html>", headers={"content-type": "text/html"},
+                url="https://evil.example.org/quote/AAPL",
+            )
+            with self.assertRaisesRegex(ValueError, "unapproved host"):
+                await internet.read_finance_page("AAPL", "yahoo")
+
+
+if __name__ == "__main__":
+    unittest.main()

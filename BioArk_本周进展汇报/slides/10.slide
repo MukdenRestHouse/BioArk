@@ -1,0 +1,11 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', position: 'relative', fontFamily: 'Noto Sans SC' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 1, background: '#E8EFF8' }} />
+  <Box style={{ position: 'absolute', top: 278, left: 80, width: 6, height: 158, background: '#1E4FA8' }} />
+  <Box style={{ position: 'absolute', top: 278, left: 112, display: 'flex', flexDirection: 'column' }}>
+    <Text style={{ fontSize: 54, fontWeight: 'bold', color: '#1A2230' }}>谢谢，请指正</Text>
+    <Text style={{ fontSize: 20, color: '#3D7BD9', marginTop: 16, letterSpacing: 2 }}>Q & A</Text>
+    <Box style={{ width: 430, height: 1, background: '#D6DCE5', marginTop: 26 }} />
+    <Text style={{ fontSize: 15, color: '#8B97A8', marginTop: 20 }}>BioArk · 全球生物医药大健康资源智能体系统</Text>
+  </Box>
+</Slide>

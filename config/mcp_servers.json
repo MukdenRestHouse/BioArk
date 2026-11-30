@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.0",
+  "transport": "stdio",
+  "placeholders": {
+    "{python}": "the Python executable running the local web gateway",
+    "{project_root}": "absolute path to this repository"
+  },
+  "servers": [
+    {
+      "id": "biomedical-knowledge",
+      "name": "生物医学知识 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.domain_server", "--domain", "biomedical-knowledge"],
+      "cwd": "{project_root}",
+      "kind": "domain"
+    },
+    {
+      "id": "research-drug-discovery",
+      "name": "科研证据与药物发现 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.domain_server", "--domain", "research-drug-discovery"],
+      "cwd": "{project_root}",
+      "kind": "domain"
+    },
+    {
+      "id": "clinical-omics",
+      "name": "临床研究与多组学 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.domain_server", "--domain", "clinical-omics"],
+      "cwd": "{project_root}",
+      "kind": "domain"
+    },
+    {
+      "id": "biomanufacturing",
+      "name": "生物制造与合成生物学 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.domain_server", "--domain", "biomanufacturing"],
+      "cwd": "{project_root}",
+      "kind": "domain"
+    },
+    {
+      "id": "public-environmental-health",
+      "name": "公共卫生与健康环境 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.domain_server", "--domain", "public-environmental-health"],
+      "cwd": "{project_root}",
+      "kind": "domain"
+    },
+    {
+      "id": "health-emergency",
+      "name": "灾害冲突与卫生应急 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.domain_server", "--domain", "health-emergency"],
+      "cwd": "{project_root}",
+      "kind": "domain"
+    },
+    {
+      "id": "health-policy-industry",
+      "name": "医疗政策监管与生物医药产业 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.domain_server", "--domain", "health-policy-industry"],
+      "cwd": "{project_root}",
+      "kind": "domain"
+    },
+    {
+      "id": "platform-data",
+      "name": "通用智能与数据底座 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.domain_server", "--domain", "platform-data"],
+      "cwd": "{project_root}",
+      "kind": "domain"
+    },
+    {
+      "id": "resource-registry",
+      "name": "资源目录与分类诊断 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.registry_server"],
+      "cwd": "{project_root}",
+      "kind": "catalog"
+    },
+    {
+      "id": "resource-bridge",
+      "name": "资源利用桥 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.resource_bridge_server"],
+      "cwd": "{project_root}",
+      "kind": "catalog"
+    },
+    {
+      "id": "resource-expansion-agents",
+      "name": "Resource Intelligence · MCP Builder · Resource Monitor",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.resource_agents_server"],
+      "cwd": "{project_root}",
+      "kind": "workflow"
+    },
+    {
+      "id": "internet-research",
+      "name": "互联网研究 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.internet_research_server"],
+      "cwd": "{project_root}",
+      "kind": "research"
+    },
+    {
+      "id": "learned-agents",
+      "name": "已学 Agent 复用 MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.learned_agents_server"],
+      "cwd": "{project_root}",
+      "kind": "workflow"
+    }
+  ]
+}

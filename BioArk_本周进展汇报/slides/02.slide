@@ -1,0 +1,48 @@
+<Slide style={{ width: 1280, height: 720, padding: '0 60px', background: '#FFFFFF', display: 'flex', flexDirection: 'column', fontFamily: 'Noto Sans SC' }}>
+  <Box style={{ height: 64, width: '100%', background: '#1E4FA8', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: '0 26px' }}>
+    <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#FFFFFF' }}>本周工作概览</Text>
+    <Text style={{ fontSize: 16, color: '#B9CCEA' }}>01 · Overview</Text>
+  </Box>
+
+  <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', paddingTop: 24, paddingBottom: 16 }}>
+    <Box style={{ display: 'flex', flexDirection: 'row' }}>
+      {[{ n: '3', u: '个', t: '新增资源自治 Agent' }, { n: '13', u: '个', t: 'MCP 服务 / 44 个工具定义' }, { n: '96', u: '项', t: '自动化测试全部通过' }].map((k, i) => (
+        <Box key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', paddingLeft: i === 0 ? 0 : 30, borderLeft: i === 0 ? 'none' : '1px solid #D6DCE5' }}>
+          <Box style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-end' }}>
+            <Text style={{ fontSize: 60, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1 }}>{k.n}</Text>
+            <Text style={{ fontSize: 20, color: '#4A5568', marginLeft: 5, marginBottom: 7 }}>{k.u}</Text>
+          </Box>
+          <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 10 }}>{k.t}</Text>
+        </Box>
+      ))}
+    </Box>
+
+    <Box style={{ height: 1, background: '#E8EFF8', marginTop: 24 }} />
+
+    <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', marginTop: 4 }}>
+      {[
+        { n: '01', h: '三个资源自治 Agent', d: '资源发现与评估、MCP 构建、数据源监控，构成可维护的扩展链路' },
+        { n: '02', h: 'MCP 工具扩展', d: '新增资源目录诊断、资源利用桥、资源自治、通用与金融检索能力' },
+        { n: '03', h: '驾驶舱 UI 重构', d: '侧边栏导航 + 卡片网格 + 世界地图与实时指标，7 个资源域视图' },
+        { n: '04', h: '模型切换与稳定性修复', d: '切换 qwen3.5:9b，修复上下文占满导致的空回答' }
+      ].map((it, i) => (
+        <Box key={i} style={{ flex: 1, display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 20, borderBottom: i < 3 ? '1px solid #EDF1F6' : 'none' }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#3D7BD9', width: 44 }}>{it.n}</Text>
+          <Box style={{ width: 300 }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1A2230' }}>{it.h}</Text>
+          </Box>
+          <Text style={{ flex: 1, fontSize: 17, color: '#4A5568', lineHeight: 1.5 }}>{it.d}</Text>
+        </Box>
+      ))}
+    </Box>
+
+    <Box style={{ marginTop: 12, background: '#E8EFF8', borderLeft: '4px solid #1E4FA8', padding: '12px 18px', display: 'flex', flexDirection: 'row', alignItems: 'center' }}>
+      <Text style={{ fontSize: 18, color: '#1A2230' }}>本周主线：从「只会问答」推进到「能自我扩展、可持续维护」。</Text>
+    </Box>
+  </Box>
+
+  <Box style={{ height: 24, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>BioArk · 本周进展汇报</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>02 / 10</Text>
+  </Box>
+</Slide>

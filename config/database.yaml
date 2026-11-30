@@ -1,0 +1,10 @@
+registry:
+  type: sqlite
+  path: resource_registry/registry.db
+knowledge_base:
+  type: postgresql
+  host: localhost
+  port: 5432
+  database: globalbrain
+  username: globalbrain
+  password_env: GLOBALBRAIN_DB_PASSWORD
