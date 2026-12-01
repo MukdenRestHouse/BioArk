@@ -1,0 +1,536 @@
+"""Name-and-purpose ontology plus a separate evidence-rich open-resource registry."""
+
+from __future__ import annotations
+
+import hashlib
+import ipaddress
+import json
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+from urllib.parse import urlsplit
+
+from resource_registry.db import connect
+
+
+ENTITY_TYPES = {
+    "Resource",
+    "Tool",
+    "Skill",
+    "API",
+    "MCPServer",
+    "Dataset",
+    "Model",
+    "Workflow",
+    "Package",
+    "Repository",
+    "Domain",
+    "Capability",
+    "Dependency",
+    "License",
+    "Evidence",
+    "Provider",
+}
+RELATIONS = {
+    "PROVIDES",
+    "CONTAINS",
+    "IMPLEMENTS",
+    "EXPOSES",
+    "BELONGS_TO",
+    "HAS_CAPABILITY",
+    "USES",
+    "REQUIRES",
+    "DEPENDS_ON",
+    "COMPATIBLE_WITH",
+    "LICENSED_UNDER",
+    "REPLACES",
+    "ALTERNATIVE_TO",
+    "EVALUATED_BY",
+}
+VALIDATION_STATUSES = {
+    "verified_callable",
+    "verified_installable",
+    "needs_adapter",
+    "guidance_only",
+    "data_only",
+    "unavailable",
+    "candidate_unverified",
+}
+PRICING_MODELS = {
+    "free_public",
+    "free_registration",
+    "free_limited",
+    "open_source_local",
+    "open_source_paid_service",
+    "commercial",
+    "unknown",
+}
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS resource_ontology_entities (
+    entity_id TEXT PRIMARY KEY,
+    entity_type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    purpose TEXT NOT NULL,
+    canonical_name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(entity_type, canonical_name)
+);
+CREATE TABLE IF NOT EXISTS resource_ontology_relations (
+    relation_id TEXT PRIMARY KEY,
+    subject_id TEXT NOT NULL REFERENCES resource_ontology_entities(entity_id),
+    predicate TEXT NOT NULL,
+    object_id TEXT NOT NULL REFERENCES resource_ontology_entities(entity_id),
+    created_at TEXT NOT NULL,
+    UNIQUE(subject_id, predicate, object_id)
+);
+CREATE TABLE IF NOT EXISTS open_resource_registry (
+    resource_id TEXT PRIMARY KEY REFERENCES resource_ontology_entities(entity_id),
+    provider TEXT NOT NULL DEFAULT 'unknown',
+    official_url TEXT NOT NULL DEFAULT '',
+    github_url TEXT NOT NULL DEFAULT '',
+    domains_json TEXT NOT NULL DEFAULT '[]',
+    capabilities_json TEXT NOT NULL DEFAULT '[]',
+    input_schema_json TEXT NOT NULL DEFAULT '{}',
+    output_schema_json TEXT NOT NULL DEFAULT '{}',
+    access_method TEXT NOT NULL DEFAULT '',
+    authentication TEXT NOT NULL DEFAULT 'unknown',
+    pricing_model TEXT NOT NULL DEFAULT 'unknown',
+    free_tier TEXT NOT NULL DEFAULT 'unknown',
+    license TEXT NOT NULL DEFAULT 'unknown',
+    dependencies_json TEXT NOT NULL DEFAULT '[]',
+    installation_method TEXT NOT NULL DEFAULT '',
+    api_documentation TEXT NOT NULL DEFAULT '',
+    mcp_available INTEGER NOT NULL DEFAULT 0,
+    mcp_required INTEGER NOT NULL DEFAULT 0,
+    execution_method TEXT NOT NULL DEFAULT '',
+    maintenance_status TEXT NOT NULL DEFAULT 'unknown',
+    last_verified_at TEXT,
+    verification_evidence_json TEXT NOT NULL DEFAULT '[]',
+    security_risk TEXT NOT NULL DEFAULT 'unknown',
+    confidence REAL NOT NULL DEFAULT 0,
+    validation_status TEXT NOT NULL DEFAULT 'candidate_unverified',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_open_resource_status
+    ON open_resource_registry(validation_status, updated_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_open_resource_official_url
+    ON open_resource_registry(official_url) WHERE official_url != '';
+"""
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def initialize() -> None:
+    with connect() as conn:
+        conn.executescript(SCHEMA_SQL)
+        columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(open_resource_registry)").fetchall()
+        }
+        if "provider" not in columns:
+            conn.execute(
+                "ALTER TABLE open_resource_registry ADD COLUMN provider TEXT NOT NULL DEFAULT 'unknown'"
+            )
+
+
+def sync_existing_resource_catalog() -> int:
+    """Expose legacy catalogue names and purposes without implying their tools are callable."""
+    initialize()
+    inserted = 0
+    with connect() as conn:
+        columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(resources)").fetchall()
+        }
+        if not {"resource_id", "resource_name"}.issubset(columns):
+            return 0
+        optional = {
+            name: f"COALESCE({name}, '')" if name in columns else "''"
+            for name in ("function_description", "asset_category", "domain_name")
+        }
+        rows = conn.execute(
+            f"""SELECT resource_id, resource_name, {optional['function_description']} AS purpose,
+                       {optional['asset_category']} AS asset_category,
+                       {optional['domain_name']} AS domain_name
+                FROM resources"""
+        ).fetchall()
+        for row in rows:
+            name = str(row["resource_name"] or "").strip()
+            if not name:
+                continue
+            purpose = str(row["purpose"] or row["asset_category"] or "").strip()
+            entity_id = _upsert_entity(conn, "Resource", name, purpose)
+            domain = str(row["domain_name"] or "").strip()
+            if domain:
+                domain_id = _upsert_entity(conn, "Domain", domain, "")
+                _link(conn, entity_id, "BELONGS_TO", domain_id)
+            inserted += 1
+    return inserted
+
+
+def _public_https_url(value: Any, label: str) -> str:
+    if value in (None, ""):
+        return ""
+    if not isinstance(value, str) or len(value) > 2048:
+        raise ValueError(f"{label} must be a public HTTPS URL no longer than 2048 characters")
+    parsed = urlsplit(value.strip())
+    hostname = parsed.hostname
+    if (
+        parsed.scheme != "https"
+        or not hostname
+        or parsed.username
+        or parsed.password
+        or parsed.port not in (None, 443)
+        or hostname.casefold() == "localhost"
+        or hostname.casefold().endswith(".localhost")
+    ):
+        raise ValueError(f"{label} must be a public HTTPS URL without embedded credentials")
+    try:
+        address = ipaddress.ip_address(hostname)
+    except ValueError:
+        return value.strip()
+    if not address.is_global:
+        raise ValueError(f"{label} cannot use a private or reserved IP address")
+    raise ValueError(f"{label} must use a public hostname instead of an IP literal")
+
+
+def _string(value: Any, label: str, maximum: int, default: str = "") -> str:
+    if value is None:
+        value = default
+    if not isinstance(value, str) or len(value) > maximum:
+        raise ValueError(f"{label} must be a string no longer than {maximum} characters")
+    return value.strip()
+
+
+def _string_list(value: Any, label: str, maximum_items: int = 30) -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > maximum_items:
+        raise ValueError(f"{label} must be an array of at most {maximum_items} strings")
+    values = []
+    for item in value:
+        if not isinstance(item, str) or not item.strip() or len(item) > 240:
+            raise ValueError(f"Every {label} item must be a non-empty string of at most 240 characters")
+        if item.strip() not in values:
+            values.append(item.strip())
+    return values
+
+
+def _json_value(value: Any, label: str, expected: type) -> str:
+    if value is None:
+        value = expected()
+    if not isinstance(value, expected):
+        raise ValueError(f"{label} must be a JSON {expected.__name__}")
+    try:
+        return json.dumps(value, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{label} must contain JSON-compatible values") from exc
+
+
+def _entity_id(entity_type: str, name: str) -> tuple[str, str]:
+    canonical = name.casefold().strip()
+    return hashlib.sha256(f"{entity_type.casefold()}:{canonical}".encode("utf-8")).hexdigest(), canonical
+
+
+def _upsert_entity(conn, entity_type: str, name: str, purpose: str) -> str:
+    if entity_type not in ENTITY_TYPES:
+        raise ValueError(f"Unsupported ontology entity type: {entity_type}")
+    entity_id, canonical = _entity_id(entity_type, name)
+    now = _now()
+    conn.execute(
+        """INSERT INTO resource_ontology_entities
+           (entity_id, entity_type, name, purpose, canonical_name, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(entity_type, canonical_name) DO UPDATE SET
+               purpose = CASE WHEN excluded.purpose != ''
+                              THEN excluded.purpose
+                              ELSE resource_ontology_entities.purpose END,
+               updated_at = excluded.updated_at""",
+        (entity_id, entity_type, name.strip(), purpose.strip(), canonical, now, now),
+    )
+    row = conn.execute(
+        """SELECT entity_id FROM resource_ontology_entities
+           WHERE entity_type = ? AND canonical_name = ?""",
+        (entity_type, canonical),
+    ).fetchone()
+    return row["entity_id"]
+
+
+def _link(conn, subject_id: str, predicate: str, object_id: str) -> None:
+    if predicate not in RELATIONS:
+        raise ValueError(f"Unsupported ontology relationship: {predicate}")
+    for entity_id in (subject_id, object_id):
+        if not conn.execute(
+            "SELECT 1 FROM resource_ontology_entities WHERE entity_id = ?", (entity_id,)
+        ).fetchone():
+            raise ValueError(f"Unknown ontology entity: {entity_id}")
+    conn.execute(
+        """INSERT OR IGNORE INTO resource_ontology_relations
+           (relation_id, subject_id, predicate, object_id, created_at)
+           VALUES (?, ?, ?, ?, ?)""",
+        (str(uuid.uuid4()), subject_id, predicate, object_id, _now()),
+    )
+
+
+def register_resource(payload: dict[str, Any]) -> dict[str, Any]:
+    """Persist a resource ontology node (name/purpose) and its separate registry metadata."""
+    if not isinstance(payload, dict):
+        raise ValueError("Resource registration payload must be an object")
+    name = _string(payload.get("resource_name"), "resource_name", 240)
+    purpose = _string(payload.get("purpose"), "purpose", 2000)
+    entity_type = _string(payload.get("resource_type"), "resource_type", 40)
+    if not name or not purpose:
+        raise ValueError("resource_name and purpose are required")
+    if entity_type not in ENTITY_TYPES - {"Domain", "Capability", "Dependency", "License", "Evidence", "Provider"}:
+        raise ValueError(f"Unsupported resource_type: {entity_type}")
+
+    official_url = _public_https_url(payload.get("official_url"), "official_url")
+    if not official_url:
+        raise ValueError("official_url is required for resource registration")
+    provider = _string(payload.get("provider"), "provider", 240, "unknown")
+    github_url = _public_https_url(payload.get("github_url"), "github_url")
+    domains = _string_list(payload.get("domains"), "domains")
+    capabilities = _string_list(payload.get("capabilities"), "capabilities")
+    dependencies = _string_list(payload.get("dependencies"), "dependencies")
+    evidence = payload.get("verification_evidence", [])
+    if not isinstance(evidence, list) or len(evidence) > 20:
+        raise ValueError("verification_evidence must be an array of at most 20 records")
+    normalized_evidence = []
+    for item in evidence:
+        if not isinstance(item, dict):
+            raise ValueError("Each verification_evidence record must be an object")
+        url = _public_https_url(item.get("url"), "verification evidence url")
+        claim = _string(item.get("claim"), "verification evidence claim", 1000)
+        method = _string(item.get("method"), "verification evidence method", 80)
+        result = _string(item.get("result"), "verification evidence result", 40)
+        if not claim or not method or not url:
+            raise ValueError("Evidence requires a public URL, claim, and method")
+        normalized_evidence.append(
+            {
+                "url": url,
+                "claim": claim,
+                "method": method,
+                "result": result or "observed",
+                "verified_at": _string(item.get("verified_at"), "verified_at", 80, _now()),
+            }
+        )
+
+    status = _string(
+        payload.get("validation_status"), "validation_status", 40, "candidate_unverified"
+    )
+    if status not in VALIDATION_STATUSES:
+        raise ValueError(f"Unsupported validation_status: {status}")
+    if status == "verified_callable" and not any(
+        item["method"] in {"runtime_api_call", "mcp_tool_call"} and item["result"] == "passed"
+        for item in normalized_evidence
+    ):
+        raise ValueError("verified_callable requires a passed runtime_api_call or mcp_tool_call evidence record")
+    if status == "verified_installable" and not any(
+        item["method"] == "installation_test" and item["result"] == "passed"
+        for item in normalized_evidence
+    ):
+        raise ValueError("verified_installable requires a passed installation_test evidence record")
+
+    pricing = _string(payload.get("pricing_model"), "pricing_model", 40, "unknown")
+    if pricing not in PRICING_MODELS:
+        raise ValueError(f"Unsupported pricing_model: {pricing}")
+    authentication = _string(payload.get("authentication"), "authentication", 80, "unknown")
+    free_tier = _string(payload.get("free_tier"), "free_tier", 500, "unknown")
+    license_name = _string(payload.get("license"), "license", 300, "unknown")
+    access_method = _string(payload.get("access_method"), "access_method", 500)
+    installation_method = _string(payload.get("installation_method"), "installation_method", 1000)
+    api_documentation = _public_https_url(payload.get("api_documentation"), "api_documentation")
+    execution_method = _string(payload.get("execution_method"), "execution_method", 200)
+    maintenance = _string(payload.get("maintenance_status"), "maintenance_status", 80, "unknown")
+    security_risk = _string(payload.get("security_risk"), "security_risk", 1000, "unknown")
+    confidence = payload.get("confidence", 0)
+    if not isinstance(confidence, (int, float)) or isinstance(confidence, bool) or not 0 <= confidence <= 1:
+        raise ValueError("confidence must be a number between 0 and 1")
+    input_schema = _json_value(payload.get("input_schema"), "input_schema", dict)
+    output_schema = _json_value(payload.get("output_schema"), "output_schema", dict)
+    mcp_available = payload.get("mcp_available", False)
+    mcp_required = payload.get("mcp_required", False)
+    if not isinstance(mcp_available, bool) or not isinstance(mcp_required, bool):
+        raise ValueError("mcp_available and mcp_required must be booleans")
+
+    initialize()
+    now = _now()
+    with connect() as conn:
+        entity_id = _upsert_entity(conn, entity_type, name, purpose)
+        for domain in domains:
+            domain_id = _upsert_entity(conn, "Domain", domain, "")
+            _link(conn, entity_id, "BELONGS_TO", domain_id)
+        for capability in capabilities:
+            capability_id = _upsert_entity(conn, "Capability", capability, "")
+            _link(conn, entity_id, "HAS_CAPABILITY", capability_id)
+        for dependency in dependencies:
+            dependency_id = _upsert_entity(conn, "Dependency", dependency, "")
+            _link(conn, entity_id, "DEPENDS_ON", dependency_id)
+        if provider.casefold() not in {"", "unknown", "不明", "未知"}:
+            provider_id = _upsert_entity(conn, "Provider", provider, "")
+            _link(conn, provider_id, "PROVIDES", entity_id)
+        if license_name.casefold() not in {"", "unknown", "不明", "未知"}:
+            license_id = _upsert_entity(conn, "License", license_name, "")
+            _link(conn, entity_id, "LICENSED_UNDER", license_id)
+        for item in normalized_evidence:
+            evidence_id = _upsert_entity(conn, "Evidence", item["url"], item["claim"])
+            _link(conn, entity_id, "EVALUATED_BY", evidence_id)
+        try:
+            conn.execute(
+                """INSERT INTO open_resource_registry
+                   (resource_id, provider, official_url, github_url, domains_json, capabilities_json,
+                    input_schema_json, output_schema_json, access_method, authentication,
+                    pricing_model, free_tier, license, dependencies_json, installation_method,
+                    api_documentation, mcp_available, mcp_required, execution_method,
+                    maintenance_status, last_verified_at, verification_evidence_json,
+                    security_risk, confidence, validation_status, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(resource_id) DO UPDATE SET
+                     provider=excluded.provider, official_url=excluded.official_url,
+                     github_url=excluded.github_url,
+                     domains_json=excluded.domains_json, capabilities_json=excluded.capabilities_json,
+                     input_schema_json=excluded.input_schema_json, output_schema_json=excluded.output_schema_json,
+                     access_method=excluded.access_method, authentication=excluded.authentication,
+                     pricing_model=excluded.pricing_model, free_tier=excluded.free_tier,
+                     license=excluded.license, dependencies_json=excluded.dependencies_json,
+                     installation_method=excluded.installation_method, api_documentation=excluded.api_documentation,
+                     mcp_available=excluded.mcp_available, mcp_required=excluded.mcp_required,
+                     execution_method=excluded.execution_method, maintenance_status=excluded.maintenance_status,
+                     last_verified_at=excluded.last_verified_at,
+                     verification_evidence_json=excluded.verification_evidence_json,
+                     security_risk=excluded.security_risk, confidence=excluded.confidence,
+                     validation_status=excluded.validation_status, updated_at=excluded.updated_at""",
+                (
+                    entity_id,
+                    provider,
+                    official_url,
+                    github_url,
+                    json.dumps(domains, ensure_ascii=False),
+                    json.dumps(capabilities, ensure_ascii=False),
+                    input_schema,
+                    output_schema,
+                    access_method,
+                    authentication,
+                    pricing,
+                    free_tier,
+                    license_name,
+                    json.dumps(dependencies, ensure_ascii=False),
+                    installation_method,
+                    api_documentation,
+                    int(mcp_available),
+                    int(mcp_required),
+                    execution_method,
+                    maintenance,
+                    now if normalized_evidence else None,
+                    json.dumps(normalized_evidence, ensure_ascii=False),
+                    security_risk,
+                    float(confidence),
+                    status,
+                    now,
+                    now,
+                ),
+            )
+        except Exception as exc:
+            if "UNIQUE constraint failed: open_resource_registry.official_url" in str(exc):
+                raise ValueError("A resource with this official_url is already registered") from exc
+            raise
+    return {
+        "resource_id": entity_id,
+        "resource_name": name,
+        "purpose": purpose,
+        "validation_status": status,
+        "ontology_fields": ["name", "purpose", "entity_type"],
+        "registry_metadata": "Stored separately from the compact ontology node.",
+    }
+
+
+def link_entities(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("Relationship payload must be an object")
+    subject_id = _string(payload.get("subject_id"), "subject_id", 64)
+    object_id = _string(payload.get("object_id"), "object_id", 64)
+    predicate = _string(payload.get("predicate"), "predicate", 40)
+    initialize()
+    with connect() as conn:
+        _link(conn, subject_id, predicate, object_id)
+    return {"subject_id": subject_id, "predicate": predicate, "object_id": object_id}
+
+
+def search_ontology(keyword: str = "", limit: int = 30) -> dict[str, Any]:
+    if not isinstance(keyword, str) or len(keyword) > 300:
+        raise ValueError("keyword must be a string no longer than 300 characters")
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+        raise ValueError("limit must be an integer between 1 and 100")
+    sync_existing_resource_catalog()
+    sql = """SELECT e.entity_id, e.entity_id AS resource_id, e.entity_type, e.name, e.purpose,
+                    r.provider, r.official_url, r.github_url, r.domains_json, r.capabilities_json,
+                    r.access_method, r.authentication, r.pricing_model, r.free_tier,
+                    r.license, r.mcp_available, r.mcp_required, r.maintenance_status,
+                    r.last_verified_at, r.verification_evidence_json, r.security_risk,
+                    r.confidence, COALESCE(r.validation_status, 'candidate_unverified') AS validation_status
+             FROM resource_ontology_entities e
+             LEFT JOIN open_resource_registry r ON r.resource_id = e.entity_id"""
+    params: list[Any] = []
+    if keyword.strip():
+        sql += " WHERE e.name LIKE ? OR e.purpose LIKE ?"
+        pattern = f"%{keyword.strip()}%"
+        params.extend((pattern, pattern))
+    sql += " ORDER BY e.name LIMIT ?"
+    params.append(limit)
+    with connect() as conn:
+        rows = [dict(row) for row in conn.execute(sql, params).fetchall()]
+        entity_ids = [row["entity_id"] for row in rows]
+        if entity_ids:
+            placeholders = ",".join("?" for _ in entity_ids)
+            relations = [
+                dict(row)
+                for row in conn.execute(
+                    f"""SELECT r.subject_id, r.predicate, r.object_id,
+                               subject.name AS subject_name, subject.entity_type AS subject_type,
+                               object.name AS object_name, object.entity_type AS object_type
+                        FROM resource_ontology_relations r
+                        JOIN resource_ontology_entities subject ON subject.entity_id = r.subject_id
+                        JOIN resource_ontology_entities object ON object.entity_id = r.object_id
+                        WHERE r.subject_id IN ({placeholders}) OR r.object_id IN ({placeholders})
+                        ORDER BY r.created_at DESC LIMIT 200""",
+                    (*entity_ids, *entity_ids),
+                ).fetchall()
+            ]
+        else:
+            relations = []
+    for row in rows:
+        for column in ("domains_json", "capabilities_json", "verification_evidence_json"):
+            if row.get(column) is not None:
+                row[column.removesuffix("_json")] = json.loads(row.pop(column))
+        if "mcp_available" in row:
+            row["mcp_available"] = bool(row["mcp_available"])
+            row["mcp_required"] = bool(row["mcp_required"])
+    return {"count": len(rows), "resources": rows, "relationships": relations}
+
+
+def find_duplicate(name: str, official_url: str = "") -> dict[str, Any] | None:
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("name is required")
+    initialize()
+    with connect() as conn:
+        if official_url:
+            url = _public_https_url(official_url, "official_url")
+            row = conn.execute(
+                """SELECT e.entity_id, e.entity_type, e.name, e.purpose, r.official_url
+                   FROM open_resource_registry r JOIN resource_ontology_entities e
+                     ON e.entity_id = r.resource_id
+                   WHERE lower(r.official_url) = lower(?)""",
+                (url,),
+            ).fetchone()
+            if row:
+                return dict(row)
+        canonical = name.strip().casefold()
+        row = conn.execute(
+            """SELECT entity_id, entity_type, name, purpose
+               FROM resource_ontology_entities WHERE canonical_name = ?
+               ORDER BY entity_type LIMIT 1""",
+            (canonical,),
+        ).fetchone()
+    return dict(row) if row else None

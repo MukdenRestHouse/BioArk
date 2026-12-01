@@ -1,13 +1,35 @@
 import io
 import json
 import os
+import tempfile
 import time
 import unittest
 from collections import deque
 from email.message import Message
+from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 import web_gateway
+
+
+_TRACE_TEMP_DIR = None
+_TRACE_DB_PATCH = None
+
+
+def setUpModule():
+    global _TRACE_TEMP_DIR, _TRACE_DB_PATCH
+    _TRACE_TEMP_DIR = tempfile.TemporaryDirectory()
+    _TRACE_DB_PATCH = patch.object(
+        web_gateway.execution_trace,
+        "DB_PATH",
+        Path(_TRACE_TEMP_DIR.name) / "execution.db",
+    )
+    _TRACE_DB_PATCH.start()
+
+
+def tearDownModule():
+    _TRACE_DB_PATCH.stop()
+    _TRACE_TEMP_DIR.cleanup()
 
 
 class GatewayTelemetryTests(unittest.TestCase):
@@ -22,6 +44,57 @@ class GatewayTelemetryTests(unittest.TestCase):
         self.assertEqual(status, web_gateway.HTTPStatus.OK)
         self.assertEqual(payload["api_version"], web_gateway.GATEWAY_API_VERSION)
         self.assertEqual(payload["status"], "ready")
+
+    def test_execution_detail_route_returns_task_record(self):
+        handler = object.__new__(web_gateway.GatewayHandler)
+        handler.path = "/api/tasks/task-123/execution"
+        handler.send_json = Mock()
+        handler.send_error_json = Mock()
+        expected = {"task": {"task_id": "task-123"}, "events": [], "counts": {}}
+        with patch.object(
+            web_gateway.execution_trace, "get_task_execution", return_value=expected
+        ):
+            web_gateway.GatewayHandler.do_GET(handler)
+
+        status, payload = handler.send_json.call_args.args
+        self.assertEqual(status, web_gateway.HTTPStatus.OK)
+        self.assertEqual(payload["task"]["task_id"], "task-123")
+
+    def test_admin_execution_events_requires_configured_bearer_token(self):
+        handler = object.__new__(web_gateway.GatewayHandler)
+        handler.path = "/api/admin/execution-events"
+        handler.headers = Message()
+        handler.send_json = Mock()
+        handler.send_error_json = Mock()
+        with patch.dict(os.environ, {"GLOBALBRAIN_ADMIN_TOKEN": "expected-token"}):
+            web_gateway.GatewayHandler.do_GET(handler)
+
+        handler.send_error_json.assert_called_once_with(
+            web_gateway.HTTPStatus.FORBIDDEN, "管理员身份验证失败。"
+        )
+
+    def test_admin_execution_events_returns_records_for_valid_token(self):
+        handler = object.__new__(web_gateway.GatewayHandler)
+        handler.path = "/api/admin/execution-events?task_id=task-123"
+        handler.headers = Message()
+        handler.headers["Authorization"] = "Bearer expected-token"
+        handler.send_json = Mock()
+        handler.send_error_json = Mock()
+        records = [{"task_id": "task-123", "tool_name": "search"}]
+        with (
+            patch.dict(os.environ, {"GLOBALBRAIN_ADMIN_TOKEN": "expected-token"}),
+            patch.object(
+                web_gateway.execution_trace,
+                "get_admin_execution_events",
+                return_value=records,
+            ) as get_events,
+        ):
+            web_gateway.GatewayHandler.do_GET(handler)
+
+        get_events.assert_called_once_with("task-123", 500)
+        status, payload = handler.send_json.call_args.args
+        self.assertEqual(status, web_gateway.HTTPStatus.OK)
+        self.assertEqual(payload["events"], records)
 
     def test_agent_catalog_includes_internet_and_active_learned_agents(self):
         handler = object.__new__(web_gateway.GatewayHandler)
@@ -852,13 +925,17 @@ class MasterRoutingPromptTests(unittest.TestCase):
             with self.subTest(category=category):
                 self.assertIn(category, self.prompt)
 
-    def test_forced_delegation_requires_explicit_real_time_request(self):
-        self.assertIn("强制委派：仅在真正需要实时数据时", self.prompt)
+    def test_forced_delegation_requires_explicit_specialist_need(self):
+        self.assertIn("强制委派：仅在实时数据或专项能力确有需要时", self.prompt)
         self.assertIn("必须至少委派一个相关专业 Agent", self.prompt)
         for trigger in ("最新论文", "最新审批", "最新监管状态", "实时数据"):
             with self.subTest(trigger=trigger):
                 self.assertIn(trigger, self.prompt)
+        self.assertIn("当前模型或现有工具确实缺少完成高难度任务所需能力", self.prompt)
         self.assertIn("除上述情形外一律直接回答", self.prompt)
+        self.assertIn("Resource Intelligence Agent", self.prompt)
+        self.assertIn("Model Intelligence Agent", self.prompt)
+        self.assertIn("工具、API、模型、数据集、Skill、MCP", self.prompt)
 
     def test_tool_failure_fallback_rule(self):
         self.assertIn("工具失败的降级策略", self.prompt)
@@ -870,7 +947,7 @@ class MasterRoutingPromptTests(unittest.TestCase):
     def test_delegate_tool_description_uses_smart_routing_wording(self):
         import inspect
 
-        source = inspect.getsource(web_gateway.agent_orchestrated_chat)
+        source = inspect.getsource(web_gateway._agent_orchestrated_chat_impl)
         self.assertIn("优先由总控直接回答", source)
         self.assertIn("只有确实需要实时数据", source)
 
@@ -1418,6 +1495,71 @@ class RefusalFallbackOrchestrationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class AgentOrchestrationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_model_intelligence_agent_name_is_recognized(self):
+        self.assertEqual(
+            web_gateway._explicitly_named_agent("请由 BioArk Model Intelligence Agent 处理困难问题"),
+            "model-intelligence",
+        )
+        self.assertIn("OPENROUTER_API_KEY", web_gateway.SPECIALIST_AGENTS["model-intelligence"]["instruction"])
+
+    async def test_resource_intelligence_agent_is_routed_for_resource_discovery(self):
+        requests = []
+
+        class FakeResponse:
+            is_error = False
+
+            def json(self):
+                return {
+                    "message": {
+                        "role": "assistant",
+                        "content": "已检索并评估公开资源候选。",
+                    },
+                    "model": "qwen3.5:9b",
+                }
+
+        class FakeClient:
+            def __init__(self, **_kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_args):
+                return False
+
+            async def post(self, _url, **kwargs):
+                requests.append(kwargs["json"])
+                return FakeResponse()
+
+        async def ollama_ready():
+            return {
+                "available": True,
+                "model_available": True,
+                "model": "qwen3.5:9b",
+                "base_url": "http://127.0.0.1:11434",
+            }
+
+        async def run_specialist(_messages, **_kwargs):
+            return {"answer": "找到两个待核实候选。", "tool_calls": [], "warning": None}
+
+        with (
+            patch.object(web_gateway, "ollama_status", side_effect=ollama_ready),
+            patch.object(web_gateway, "ollama_chat", side_effect=run_specialist) as specialist,
+            patch("httpx.AsyncClient", FakeClient),
+        ):
+            result = await web_gateway.agent_orchestrated_chat(
+                [
+                    {
+                        "role": "user",
+                        "content": "请由 Resource Intelligence Agent 帮我发现免费 GitHub 资源。",
+                    }
+                ]
+            )
+
+        self.assertEqual(result["agent_runs"][0]["agent_id"], "resource-intelligence")
+        self.assertEqual(specialist.await_args.kwargs["agent_id"], "resource-intelligence")
+        self.assertIn("七个一级域", specialist.await_args.kwargs["system_instruction_extra"])
+        self.assertEqual(len(requests), 1)
     async def test_learned_agent_is_routed_with_only_its_approved_tools(self):
         requests = []
         profile = {
@@ -1484,7 +1626,7 @@ class AgentOrchestrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["agent_runs"][0]["agent_id"], "learned-abc123")
         self.assertEqual(specialist.await_count, 1)
         increment.assert_called_once_with("learned-abc123")
-        self.assertEqual(len(requests[0]["tools"]), 11)
+        self.assertEqual(len(requests[0]["tools"]), 13)
 
     async def test_master_can_submit_a_reusable_agent_from_successful_tool_evidence(self):
         requests = []
@@ -1593,7 +1735,7 @@ class AgentOrchestrationTests(unittest.IsolatedAsyncioTestCase):
             {("research-drug-discovery", "search_literature")},
         )
         tool_names = [tool["function"]["name"] for tool in requests[0]["tools"]]
-        self.assertEqual(len(tool_names), 10)
+        self.assertEqual(len(tool_names), 12)
         self.assertIn("propose_reusable_agent", tool_names)
         self.assertIn("discover_resources_from_gap", tool_names)
         self.assertIn("finance_quote", tool_names)
@@ -1920,7 +2062,7 @@ class AgentOrchestrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["agent_runs"][0]["agent_id"], "research-evidence")
         self.assertEqual(result["agent_runs"][0]["answer"], "找到一项可核验研究。")
         self.assertEqual(result["tool_calls"][0]["agent_id"], "research-evidence")
-        self.assertEqual(len(requests[0]["tools"]), 10)
+        self.assertEqual(len(requests[0]["tools"]), 12)
         self.assertIn("不替它们指定工具", requests[0]["messages"][0]["content"])
         self.assertIn("必须至少委派一个相关专业 Agent", requests[0]["messages"][0]["content"])
         self.assertIn("实时行情必须先查工具", requests[0]["messages"][0]["content"])

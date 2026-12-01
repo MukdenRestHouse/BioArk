@@ -32,6 +32,10 @@ CROSSREF_API = "https://api.crossref.org/works"
 OPENALEX_API = "https://api.openalex.org/works"
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 DUCKDUCKGO_API = "https://api.duckduckgo.com/"
+GITHUB_REPOSITORY_SEARCH_API = "https://api.github.com/search/repositories"
+GITLAB_PROJECT_SEARCH_API = "https://gitlab.com/api/v4/projects"
+HUGGINGFACE_MODEL_SEARCH_API = "https://huggingface.co/api/models"
+ZENODO_RECORD_SEARCH_API = "https://zenodo.org/api/records"
 YAHOO_FINANCE_CHART_API = "https://query1.finance.yahoo.com/v8/finance/chart"
 GOOGLE_FINANCE_QUOTE_URL = "https://www.google.com/finance/quote/{symbol}"
 YAHOO_FINANCE_QUOTE_URL = "https://finance.yahoo.com/quote/{symbol}"
@@ -338,6 +342,182 @@ async def _get_json(url: str, params: dict[str, str | int]) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise RuntimeError("External API returned an unexpected response shape")
     return payload
+
+
+async def _get_json_any(url: str, params: dict[str, str | int]) -> Any:
+    async with httpx.AsyncClient(
+        timeout=TIMEOUT,
+        follow_redirects=False,
+        headers={"User-Agent": "BioArk-Resource-Intelligence/1.0 (read-only public catalog search)"},
+    ) as client:
+        response = await client.get(url, params=params)
+        response.raise_for_status()
+        if len(response.content) > MAX_RESPONSE_BYTES:
+            raise RuntimeError("Public resource search response exceeded the 512 KiB limit")
+        return response.json()
+
+
+async def _search_public_resource_source(source: str, query: str, limit: int) -> list[dict[str, Any]]:
+    if source == "github":
+        payload = await _get_json_any(
+            GITHUB_REPOSITORY_SEARCH_API,
+            {"q": query, "per_page": limit, "sort": "updated", "order": "desc"},
+        )
+        rows = payload.get("items", []) if isinstance(payload, dict) else []
+        results = []
+        for item in rows[:limit]:
+            if not isinstance(item, dict):
+                continue
+            license_info = item.get("license")
+            results.append(
+                {
+                    "resource_name": item.get("full_name"),
+                    "purpose": item.get("description") or "",
+                    "resource_type": "Repository",
+                    "official_url": item.get("html_url"),
+                    "github_url": item.get("html_url"),
+                    "provider": "GitHub",
+                    "license": license_info.get("spdx_id") if isinstance(license_info, dict) else "unknown",
+                    "maintenance_signal": item.get("pushed_at"),
+                    "verification_status": "candidate_unverified",
+                }
+            )
+        return results
+
+    if source == "gitlab":
+        payload = await _get_json_any(
+            GITLAB_PROJECT_SEARCH_API,
+            {
+                "search": query,
+                "simple": "true",
+                "per_page": limit,
+                "order_by": "last_activity_at",
+                "sort": "desc",
+            },
+        )
+        if not isinstance(payload, list):
+            raise RuntimeError("GitLab returned an unexpected project search response")
+        return [
+            {
+                "resource_name": item.get("path_with_namespace"),
+                "purpose": item.get("description") or "",
+                "resource_type": "Repository",
+                "official_url": item.get("web_url"),
+                "provider": "GitLab",
+                "license": item.get("license", {}).get("key", "unknown")
+                if isinstance(item.get("license"), dict)
+                else "unknown",
+                "maintenance_signal": item.get("last_activity_at"),
+                "verification_status": "candidate_unverified",
+            }
+            for item in payload[:limit]
+            if isinstance(item, dict)
+        ]
+
+    if source == "huggingface":
+        payload = await _get_json_any(
+            HUGGINGFACE_MODEL_SEARCH_API,
+            {"search": query, "limit": limit, "sort": "lastModified", "direction": "-1"},
+        )
+        if not isinstance(payload, list):
+            raise RuntimeError("Hugging Face returned an unexpected model search response")
+        results = []
+        for item in payload[:limit]:
+            if not isinstance(item, dict) or not item.get("id"):
+                continue
+            card = item.get("cardData") or {}
+            results.append(
+                {
+                    "resource_name": item["id"],
+                    "purpose": card.get("description") or item.get("pipeline_tag") or "",
+                    "resource_type": "Model",
+                    "official_url": f"https://huggingface.co/{item['id']}",
+                    "provider": "Hugging Face",
+                    "license": card.get("license", "unknown"),
+                    "authentication": "registration_or_gated" if item.get("gated") else "unknown",
+                    "maintenance_signal": item.get("lastModified"),
+                    "verification_status": "candidate_unverified",
+                }
+            )
+        return results
+
+    if source == "zenodo":
+        payload = await _get_json_any(
+            ZENODO_RECORD_SEARCH_API,
+            {"q": query, "size": limit, "sort": "mostrecent"},
+        )
+        hits = payload.get("hits", {}).get("hits", []) if isinstance(payload, dict) else []
+        results = []
+        for item in hits[:limit]:
+            if not isinstance(item, dict):
+                continue
+            metadata = item.get("metadata") or {}
+            links = item.get("links") or {}
+            rights = metadata.get("rights") or []
+            resource_type = metadata.get("resource_type") or {}
+            results.append(
+                {
+                    "resource_name": metadata.get("title"),
+                    "purpose": metadata.get("description") or "",
+                    "resource_type": "Dataset" if resource_type.get("type") == "dataset" else "Resource",
+                    "official_url": links.get("self_html") or item.get("doi_url"),
+                    "provider": "Zenodo",
+                    "license": rights[0].get("title", "unknown")
+                    if rights and isinstance(rights[0], dict)
+                    else "unknown",
+                    "maintenance_signal": metadata.get("publication_date"),
+                    "verification_status": "candidate_unverified",
+                }
+            )
+        return results
+
+    raise ValueError(f"Unsupported resource search source: {source}")
+
+
+@mcp.tool()
+async def search_public_resources(query: str, source: str = "all", limit: int = 5) -> str:
+    """Search public GitHub/GitLab repositories, Hugging Face models, and Zenodo records.
+
+    Results are unverified candidates; inspect official documentation, licenses,
+    access terms, schemas, and maintenance before registration or execution.
+    """
+    query = _query(query)
+    limit = _limit(limit)
+    sources = ("github", "gitlab", "huggingface", "zenodo") if source == "all" else (source,)
+    if any(item not in {"github", "gitlab", "huggingface", "zenodo"} for item in sources):
+        raise ValueError("source must be all, github, gitlab, huggingface, or zenodo")
+    outcomes = await asyncio.gather(
+        *(_search_public_resource_source(item, query, limit) for item in sources),
+        return_exceptions=True,
+    )
+    results = []
+    errors = []
+    for source_name, outcome in zip(sources, outcomes):
+        if isinstance(outcome, Exception):
+            errors.append({"source": source_name, "error": f"{type(outcome).__name__}: {outcome}"})
+        else:
+            results.extend(outcome)
+    if errors and not results:
+        raise RuntimeError(
+            "All public resource searches failed: "
+            + "; ".join(f"{item['source']}: {item['error']}" for item in errors)
+        )
+    return json.dumps(
+        {
+            "query": query,
+            "requested_sources": list(sources),
+            "result_count": len(results),
+            "results": results,
+            "errors": errors,
+            "limitations": (
+                "Search results are candidate suggestions, not verified capabilities. "
+                "Unknown pricing or license remains unknown; inspect official documentation and test before use."
+            ),
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
 
 
 def _public_https_url(value: Any) -> str:

@@ -109,6 +109,14 @@
       "args": ["-m", "mcp_servers.learned_agents_server"],
       "cwd": "{project_root}",
       "kind": "workflow"
+    },
+    {
+      "id": "model-intelligence",
+      "name": "BioArk Model Intelligence Agent MCP",
+      "command": "{python}",
+      "args": ["-m", "mcp_servers.model_intelligence_server"],
+      "cwd": "{project_root}",
+      "kind": "research"
     }
   ]
 }

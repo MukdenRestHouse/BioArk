@@ -1,6 +1,6 @@
 import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from mcp_servers import internet_research_server as internet
 
@@ -77,6 +77,55 @@ def _tencent_payload(price="354.07", previous="349.08", change="4.99", percent="
 
 
 class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_github_resource_search_marks_candidates_unverified_and_unknown_license(self):
+        response = {
+            "items": [
+                {
+                    "full_name": "example/open-tool",
+                    "description": "A public tool",
+                    "html_url": "https://github.com/example/open-tool",
+                    "license": None,
+                    "pushed_at": "2026-10-01T00:00:00Z",
+                }
+            ]
+        }
+        with patch.object(internet, "_get_json_any", new=AsyncMock(return_value=response)) as request:
+            payload = json.loads(
+                await internet.search_public_resources("open tool", "github", 4)
+            )
+
+        self.assertEqual(payload["result_count"], 1)
+        candidate = payload["results"][0]
+        self.assertEqual(candidate["resource_name"], "example/open-tool")
+        self.assertEqual(candidate["verification_status"], "candidate_unverified")
+        self.assertEqual(candidate["license"], "unknown")
+        request.assert_awaited_once_with(
+            internet.GITHUB_REPOSITORY_SEARCH_API,
+            {"q": "open tool", "per_page": 4, "sort": "updated", "order": "desc"},
+        )
+
+    async def test_huggingface_candidates_identify_gated_access_and_license(self):
+        response = [
+            {
+                "id": "org/model",
+                "pipeline_tag": "text-classification",
+                "cardData": {"license": "apache-2.0"},
+                "gated": True,
+            }
+        ]
+        with patch.object(internet, "_get_json_any", new=AsyncMock(return_value=response)):
+            payload = json.loads(
+                await internet.search_public_resources("model", "huggingface", 2)
+            )
+        self.assertEqual(payload["results"][0]["license"], "apache-2.0")
+        self.assertEqual(payload["results"][0]["authentication"], "registration_or_gated")
+
+    async def test_public_resource_search_rejects_unknown_catalog_without_network(self):
+        with patch.object(internet, "_get_json_any", new=AsyncMock()) as request:
+            with self.assertRaisesRegex(ValueError, "source must be"):
+                await internet.search_public_resources("open tools", "kaggle")
+        request.assert_not_awaited()
+
     async def test_europe_pmc_search_returns_abstract_and_source_link(self):
         FakeClient.requests = []
         FakeClient.response = FakeResponse(

@@ -5,6 +5,8 @@ import os
 
 from mcp.server.fastmcp import FastMCP
 from resource_registry import lifecycle
+from resource_registry import open_resource_ontology as ontology
+from resource_registry import execution_trace
 
 
 mcp = FastMCP("bioark-resource-expansion-agents")
@@ -14,6 +16,41 @@ mcp = FastMCP("bioark-resource-expansion-agents")
 def resource_expansion_status() -> str:
     """Get resource candidates, connector review proposals, monitor checks, and graph counts."""
     return json.dumps(lifecycle.lifecycle_overview(), ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+def search_resource_ontology(keyword: str = "", limit: int = 30) -> str:
+    """Search the compact resource ontology by entity name and purpose; includes registry verification details."""
+    return json.dumps(ontology.search_ontology(keyword, limit), ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+def find_duplicate_resource(resource_name: str, official_url: str = "") -> str:
+    """Check the ontology by canonical name or official URL before adding a resource."""
+    match = ontology.find_duplicate(resource_name, official_url)
+    return json.dumps({"duplicate": match is not None, "match": match}, ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+def register_public_resource(payload_json: str) -> str:
+    """Register a resource after inspection; ontology stores only its type, name, and purpose."""
+    try:
+        payload = json.loads(payload_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"payload_json must be valid JSON: {exc}") from exc
+    result = ontology.register_resource(payload)
+    return json.dumps(result, ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+def link_resource_ontology_entities(payload_json: str) -> str:
+    """Create one validated ontology relationship such as BELONGS_TO, USES, or ALTERNATIVE_TO."""
+    try:
+        payload = json.loads(payload_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"payload_json must be valid JSON: {exc}") from exc
+    result = ontology.link_entities(payload)
+    return json.dumps(result, ensure_ascii=False, indent=2)
 
 
 @mcp.tool()
@@ -100,6 +137,23 @@ def ingest_knowledge_records(payload_json: str) -> str:
         raise ValueError(f"payload_json must be valid JSON: {exc}") from exc
     result = lifecycle.ingest_knowledge(payload)
     return json.dumps(result, ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+def register_causal_relationships(task_id: str, payload_json: str) -> str:
+    """Persist evidence-linked causal relationships for this execution task.
+
+    Each relationship requires cause, effect, relation, mechanism, confounders,
+    and evidence assessments. Evidence URLs must have been returned by a tool
+    during the same task. Confidence is computed by a fixed evidence rubric.
+    """
+    try:
+        payload = json.loads(payload_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"payload_json must be valid JSON: {exc}") from exc
+    relationships = payload.get("relationships") if isinstance(payload, dict) else None
+    result = execution_trace.register_causal_relationships(task_id, relationships)
+    return json.dumps({"relationships": result}, ensure_ascii=False, indent=2)
 
 
 if __name__ == "__main__":
