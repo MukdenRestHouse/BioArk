@@ -9,18 +9,22 @@ if not exist "%PYTHON%" (
     pause
     exit /b 1
 )
+set "GATEWAY_PY=%PYTHON%"
 
-echo [1/3] Checking whether the local gateway is already running...
-powershell -NoProfile -Command "try { $health = (Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 1).Content | ConvertFrom-Json; if ($health.api_version -eq 7) { exit 0 }; if ($health.status -eq 'ready') { exit 2 }; exit 1 } catch { exit 1 }" >nul 2>&1
+echo [1/4] Checking port 8765 for a gateway from a different project...
+powershell -NoProfile -Command "& { $conn = Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue; if ($conn) { $procId = $conn.OwningProcess; $cmd = (Get-CimInstance Win32_Process -Filter ('ProcessId=' + $procId) -ErrorAction SilentlyContinue).CommandLine; if ($cmd -match 'web_gateway') { $ownProject = $false; $cur = $procId; for ($i=0; $i -lt 5 -and $cur; $i++) { $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $cur) -ErrorAction SilentlyContinue; if (-not $p) { break }; if ($p.CommandLine -match [regex]::Escape($env:GATEWAY_PY) -or $p.ExecutablePath -eq $env:GATEWAY_PY) { $ownProject = $true; break }; $cur = $p.ParentProcessId }; if (-not $ownProject) { Write-Host ('[cleanup] Stopping gateway PID ' + $procId + ' from another project/environment'); Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue } } } }"
+
+echo [2/4] Checking whether the local gateway is already running...
+powershell -NoProfile -Command "try { $health = (Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 1).Content | ConvertFrom-Json; if ($health.api_version -eq 8) { exit 0 }; if ($health.status -eq 'ready') { exit 2 }; exit 1 } catch { exit 1 }" >nul 2>&1
 if errorlevel 2 goto gateway_outdated
 if not errorlevel 1 goto gateway_already_ready
 
-echo [2/3] Starting the gateway in a separate visible window...
+echo [3/4] Starting the gateway in a separate visible window...
 start "Global Brain MCP Gateway" "%PYTHON%" -u -m web_gateway
 
 set /a attempts=0
 :wait_for_gateway
-powershell -NoProfile -Command "try { $health = (Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 1).Content | ConvertFrom-Json; if ($health.api_version -eq 7) { exit 0 }; exit 1 } catch { exit 1 }" >nul 2>&1
+powershell -NoProfile -Command "try { $health = (Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 1).Content | ConvertFrom-Json; if ($health.api_version -eq 8) { exit 0 }; exit 1 } catch { exit 1 }" >nul 2>&1
 if not errorlevel 1 goto gateway_ready
 set /a attempts+=1
 set /a remainder=attempts %% 5
@@ -40,7 +44,7 @@ pause
 exit /b 1
 
 :gateway_ready
-echo [3/3] Current gateway API check succeeded.
+echo [4/4] Current gateway API check succeeded.
 echo [ready] Opening the dashboard. Keep the gateway window open.
 goto open_dashboard
 
@@ -51,6 +55,6 @@ exit /b 0
 :gateway_timeout
 echo [error] The gateway did not become ready within 30 seconds.
 echo [help] Check the visible "Global Brain MCP Gateway" window for startup errors.
-echo [help] Also check whether port 8765 is already in use.
+echo [help] Also check whether port 8765 is already in use by another program.
 pause
 exit /b 1
