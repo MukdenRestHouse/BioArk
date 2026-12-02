@@ -1,4 +1,5 @@
 import json
+import tempfile
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -77,6 +78,16 @@ def _tencent_payload(price="354.07", previous="349.08", change="4.99", percent="
 
 
 class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        # Keep the on-disk SEC directory cache out of the real project folder.
+        cache_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(cache_dir.cleanup)
+        environment = patch.dict("os.environ", {"GLOBALBRAIN_CACHE_DIR": cache_dir.name})
+        environment.start()
+        self.addCleanup(environment.stop)
+        internet._SEC_TICKER_INDEX = None
+        self.addCleanup(setattr, internet, "_SEC_TICKER_INDEX", None)
+
     async def test_github_resource_search_marks_candidates_unverified_and_unknown_license(self):
         response = {
             "items": [
@@ -86,6 +97,9 @@ class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
                     "html_url": "https://github.com/example/open-tool",
                     "license": None,
                     "pushed_at": "2026-10-01T00:00:00Z",
+                    "stargazers_count": 123,
+                    "topics": ["bioinformatics"],
+                    "archived": False,
                 }
             ]
         }
@@ -99,9 +113,28 @@ class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(candidate["resource_name"], "example/open-tool")
         self.assertEqual(candidate["verification_status"], "candidate_unverified")
         self.assertEqual(candidate["license"], "unknown")
-        request.assert_awaited_once_with(
-            internet.GITHUB_REPOSITORY_SEARCH_API,
-            {"q": "open tool", "per_page": 4, "sort": "updated", "order": "desc"},
+        self.assertEqual(candidate["stars"], 123)
+        self.assertEqual(candidate["topics"], ["bioinformatics"])
+        self.assertFalse(candidate["archived"])
+        args, kwargs = request.await_args.args, request.await_args.kwargs
+        self.assertEqual(args[0], internet.GITHUB_REPOSITORY_SEARCH_API)
+        self.assertEqual(args[1]["per_page"], 10)
+        self.assertNotIn("sort", args[1])
+        self.assertIn("stars:>50", args[1]["q"])
+        self.assertIn("archived:false", args[1]["q"])
+        self.assertRegex(args[1]["q"], r"pushed:>\d{4}-\d{2}-\d{2}")
+        self.assertEqual(kwargs["headers"]["Accept"], "application/vnd.github+json")
+
+    async def test_github_resource_search_uses_optional_token(self):
+        response = {"items": []}
+        with patch.dict("os.environ", {"GITHUB_TOKEN": "test-github-token"}):
+            with patch.object(
+                internet, "_get_json_any", new=AsyncMock(return_value=response)
+            ) as request:
+                await internet._search_public_resource_source("github", "open tool", 5)
+        self.assertEqual(
+            request.await_args.kwargs["headers"]["Authorization"],
+            "Bearer test-github-token",
         )
 
     async def test_huggingface_candidates_identify_gated_access_and_license(self):
@@ -258,7 +291,7 @@ class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["text"], "Hello world .")
         self.assertNotIn("alert", payload["text"])
         self.assertTrue(FakeClient.requests[0][2]["follow_redirects"])
-        self.assertEqual(FakeClient.requests[0][2]["max_redirects"], 3)
+        self.assertEqual(FakeClient.requests[0][2]["max_redirects"], 5)
         self.assertIn("User-Agent", FakeClient.requests[0][2]["headers"])
 
     async def test_duckduckgo_returns_abstract_and_related_topics(self):
@@ -356,15 +389,222 @@ class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
             ),
         ]
         with patch.object(internet.httpx, "AsyncClient", RoutingFakeClient):
-            payload = json.loads(await internet.finance_quote("AAPL", "5d"))
+            payload = json.loads(await internet.finance_quote("AAPL"))
         self.assertEqual(payload["price"], 200.0)
         self.assertEqual(payload["change"], 10.0)
         self.assertEqual(payload["change_percent"], 5.2632)
-        self.assertEqual(len(payload["recent_closes"]), 2)
+        self.assertNotIn("recent_closes", payload)
         self.assertEqual(len(payload["failed_sources"]), 2)
         url, params, _ = RoutingFakeClient.requests[-1]
         self.assertEqual(url, f"{internet.YAHOO_FINANCE_CHART_API}/AAPL")
-        self.assertEqual(params, {"interval": "1d", "range": "5d"})
+        self.assertEqual(params, {"interval": "1m", "range": "1d"})
+
+    async def test_finance_history_returns_daily_ohlcv_separately(self):
+        FakeClient.requests = []
+        FakeClient.response = FakeResponse(
+            {
+                "chart": {
+                    "result": [
+                        {
+                            "meta": {"symbol": "AAPL"},
+                            "timestamp": [1730000000, 1730086400],
+                            "indicators": {
+                                "quote": [
+                                    {
+                                        "open": [190.0, 195.0],
+                                        "high": [192.0, 201.0],
+                                        "low": [188.0, 194.0],
+                                        "close": [191.0, 200.0],
+                                        "volume": [1000, 1200],
+                                    }
+                                ],
+                                "adjclose": [{"adjclose": [190.0, 199.0]}],
+                            },
+                        }
+                    ],
+                    "error": None,
+                }
+            }
+        )
+        with patch.object(internet.httpx, "AsyncClient", FakeClient):
+            payload = json.loads(await internet.finance_history("aapl", "3mo"))
+
+        self.assertEqual(payload["symbol"], "AAPL")
+        self.assertEqual(payload["period"], "3mo")
+        self.assertEqual(payload["count"], 2)
+        self.assertEqual(payload["records"][1]["open"], 195.0)
+        self.assertEqual(payload["records"][1]["adjusted_close"], 199.0)
+        self.assertEqual(payload["records"][1]["volume"], 1200)
+        self.assertEqual(FakeClient.requests[0][1], {"interval": "1d", "range": "3mo"})
+
+    async def test_company_search_and_news_return_source_links(self):
+        async def fake_search(_url, params):
+            if params["quotesCount"]:
+                return {
+                    "quotes": [
+                        {
+                            "symbol": "JNJ",
+                            "longname": "Johnson & Johnson",
+                            "shortname": "Johnson & Johnson",
+                            "exchange": "NYQ",
+                            "quoteType": "EQUITY",
+                        }
+                    ]
+                }
+            return {
+                "news": [
+                    {
+                        "title": "Company update",
+                        "publisher": "Example News",
+                        "providerPublishTime": 1730000000,
+                        "link": "https://news.example.com/story",
+                    },
+                    {
+                        "title": "Unsafe link",
+                        "publisher": "Example News",
+                        "link": "javascript:alert(1)",
+                    },
+                ]
+            }
+
+        with patch.object(internet, "_get_json_any", side_effect=fake_search):
+            company = json.loads(await internet.search_financial_company("Johnson & Johnson"))
+            news = json.loads(await internet.search_company_news("JNJ", 5))
+
+        self.assertEqual(company["companies"][0]["symbol"], "JNJ")
+        self.assertEqual(company["companies"][0]["name"], "Johnson & Johnson")
+        self.assertEqual(news["count"], 1)
+        self.assertEqual(news["articles"][0]["source_url"], "https://news.example.com/story")
+
+    async def test_sec_financials_map_ticker_and_return_reported_facts(self):
+        internet._SEC_TICKER_INDEX = None
+        facts_url = internet.SEC_COMPANY_FACTS_API.format(cik="0000000320")
+        submissions_url = internet.SEC_SUBMISSIONS_API.format(cik="0000000320")
+        responses = {
+            internet.SEC_COMPANY_TICKERS_API: {
+                "0": {"ticker": "AAPL", "cik_str": 320, "title": "Apple Inc."}
+            },
+            facts_url: {
+                "entityName": "Apple Inc.",
+                "facts": {
+                    "us-gaap": {
+                        "Revenues": {
+                            "units": {
+                                "USD": [
+                                    {
+                                        "end": "2025-09-27",
+                                        "filed": "2025-10-30",
+                                        "form": "10-K",
+                                        "fp": "FY",
+                                        "fy": 2025,
+                                        "val": 1000000,
+                                        "frame": "CY2025",
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                },
+            },
+            submissions_url: {
+                "filings": {
+                    "recent": {
+                        "form": ["10-K", "8-K"],
+                        "filingDate": ["2025-10-30", "2025-11-02"],
+                        "reportDate": ["2025-09-27", "2025-11-02"],
+                        "accessionNumber": ["0000320193-25-000001", "0000320193-25-000002"],
+                        "primaryDocument": ["aapl-20250927.htm", "aapl-8k.htm"],
+                    }
+                }
+            },
+        }
+
+        async def fake_sec_json(url):
+            return responses[url]
+
+        with patch.object(internet, "_get_sec_json", side_effect=fake_sec_json):
+            payload = json.loads(await internet.get_company_financials("aapl"))
+
+        self.assertEqual(payload["company_name"], "Apple Inc.")
+        self.assertEqual(payload["financial_facts"]["revenue"]["observations"][0]["value"], 1000000)
+        self.assertEqual(len(payload["recent_filings"]), 1)
+        self.assertIn("/Archives/edgar/data/320/000032019325000001/", payload["recent_filings"][0]["source_url"])
+
+    async def test_analyze_stock_runs_required_sources_and_reports_partial_data(self):
+        profile = {
+            "query": "Johnson & Johnson",
+            "source": "Yahoo Finance Search",
+            "companies": [{"symbol": "JNJ", "name": "Johnson & Johnson", "short_name": "JNJ"}],
+        }
+        quote_data = {"symbol": "JNJ", "price": 100, "source": "public quote"}
+        history_data = {"symbol": "JNJ", "records": [{"close": 100}], "source": "public history"}
+        financial_data = {"symbol": "JNJ", "financial_facts": {}, "sources": []}
+        news_data = {"symbol": "JNJ", "articles": [], "source": "public news"}
+        with (
+            patch.object(internet, "_search_financial_company_data", new=AsyncMock(return_value=profile)),
+            patch.object(internet, "_finance_quote_data", new=AsyncMock(return_value=quote_data)) as quote,
+            patch.object(internet, "_finance_history_data", new=AsyncMock(side_effect=RuntimeError("history unavailable"))) as history,
+            patch.object(internet, "_company_financials_data", new=AsyncMock(return_value=financial_data)) as financials,
+            patch.object(internet, "_search_company_news_data", new=AsyncMock(return_value=news_data)) as news,
+        ):
+            payload = json.loads(await internet.analyze_stock("Johnson & Johnson", "3mo"))
+
+        self.assertEqual(payload["workflow_status"], "partial")
+        self.assertEqual(payload["symbol"], "JNJ")
+        self.assertEqual(payload["scenario_evidence_status"], "insufficient")
+        self.assertEqual(payload["components"]["historical_prices"]["status"], "unavailable")
+        self.assertIn("history unavailable", payload["components"]["historical_prices"]["error"])
+        quote.assert_awaited_once_with("JNJ")
+        history.assert_awaited_once_with("JNJ", "3mo")
+        financials.assert_awaited_once_with("JNJ")
+        news.assert_awaited_once_with("Johnson & Johnson JNJ", 5)
+
+    async def test_analyze_stock_marks_scenario_evidence_sufficient_only_with_minimum_inputs(self):
+        profile = {
+            "query": "JNJ",
+            "source": "Yahoo Finance Search",
+            "companies": [{"symbol": "JNJ", "name": "Johnson & Johnson"}],
+        }
+        with (
+            patch.object(internet, "_search_financial_company_data", new=AsyncMock(return_value=profile)),
+            patch.object(internet, "_finance_quote_data", new=AsyncMock(return_value={"price": 100})),
+            patch.object(internet, "_finance_history_data", new=AsyncMock(return_value={"count": 20})),
+            patch.object(
+                internet,
+                "_company_financials_data",
+                new=AsyncMock(
+                    return_value={
+                        "financial_facts": {
+                            "revenue": {"observations": [{"value": 1000}]}
+                        }
+                    }
+                ),
+            ),
+            patch.object(internet, "_search_company_news_data", new=AsyncMock(return_value={"count": 0})),
+        ):
+            payload = json.loads(await internet.analyze_stock("JNJ"))
+
+        self.assertEqual(payload["scenario_evidence_status"], "sufficient")
+        self.assertEqual(payload["missing_scenario_evidence"], [])
+
+    async def test_analyze_stock_does_not_choose_ambiguous_company(self):
+        profile = {
+            "query": "Example",
+            "source": "Yahoo Finance Search",
+            "companies": [
+                {"symbol": "EXA", "name": "Example A"},
+                {"symbol": "EXB", "name": "Example B"},
+            ],
+        }
+        with (
+            patch.object(internet, "_search_financial_company_data", new=AsyncMock(return_value=profile)),
+            patch.object(internet, "_finance_quote_data", new=AsyncMock()) as quote,
+        ):
+            payload = json.loads(await internet.analyze_stock("Example"))
+
+        self.assertEqual(payload["workflow_status"], "needs_clarification")
+        self.assertEqual(len(payload["candidates"]), 2)
+        quote.assert_not_awaited()
 
     async def test_finance_quote_reports_all_sources_failing(self):
         RoutingFakeClient.requests = []
@@ -385,14 +625,14 @@ class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(internet._tencent_code("00700"), "hk00700")
         self.assertEqual(internet._tencent_code("SH000001"), "sh000001")
 
-    async def test_finance_quote_rejects_unsafe_symbols_and_bad_range(self):
+    async def test_finance_tools_reject_unsafe_symbols_and_bad_period(self):
         FakeClient.requests = []
         with patch.object(internet.httpx, "AsyncClient", FakeClient):
             for unsafe in ("../../etc/passwd", "AAPL?x=1", "a/b", "A APL", ""):
                 with self.subTest(unsafe=unsafe), self.assertRaises(ValueError):
                     await internet.finance_quote(unsafe)
-            with self.assertRaisesRegex(ValueError, "range must be"):
-                await internet.finance_quote("AAPL", "100y")
+            with self.assertRaisesRegex(ValueError, "period must be"):
+                await internet.finance_history("AAPL", "100y")
         self.assertEqual(FakeClient.requests, [])
 
     async def test_read_finance_page_uses_fixed_host_and_rejects_redirect(self):

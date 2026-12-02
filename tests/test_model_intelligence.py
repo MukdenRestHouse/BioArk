@@ -205,6 +205,43 @@ class ModelIntelligenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["results"][0]["provider"], "meta-llama")
         self.assertEqual(result["results"][0]["verification_status"], "candidate_unverified")
 
+    async def test_github_model_search_uses_quality_signals_and_returns_repository_metadata(self):
+        repository = {
+            "full_name": "example/protein-model",
+            "html_url": "https://github.com/example/protein-model",
+            "description": "Protein model",
+            "stargazers_count": 250,
+            "topics": ["protein", "biology"],
+            "archived": False,
+            "fork": False,
+            "language": "Python",
+            "open_issues_count": 3,
+            "pushed_at": "2026-11-15T12:00:00Z",
+            "license": {"spdx_id": "MIT"},
+        }
+        with patch.dict("os.environ", {"GITHUB_TOKEN": "test-github-token"}):
+            with patch.object(
+                models,
+                "_get_json",
+                new=AsyncMock(return_value={"items": [repository]}),
+            ) as fetch:
+                result = json.loads(
+                    await models.search_model_catalogs("protein model", "github", limit=3)
+                )
+
+        params = fetch.await_args.args[1]
+        self.assertEqual(params["per_page"], 10)
+        self.assertNotIn("sort", params)
+        self.assertIn("stars:>50", params["q"])
+        self.assertIn("archived:false", params["q"])
+        self.assertRegex(params["q"], r"pushed:>\d{4}-\d{2}-\d{2}")
+        self.assertEqual(fetch.await_args.kwargs["headers"]["Authorization"], "Bearer test-github-token")
+        candidate = result["results"][0]
+        self.assertEqual(candidate["stars"], 250)
+        self.assertEqual(candidate["topics"], ["protein", "biology"])
+        self.assertFalse(candidate["archived"])
+        self.assertEqual(candidate["license"], "MIT")
+
 
 if __name__ == "__main__":
     unittest.main()

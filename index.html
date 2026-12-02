@@ -353,6 +353,7 @@
   .cockpit-data-section{grid-column:span 12;min-width:0}
   .cockpit-data-section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:6px 0 2px}
   .cockpit-data-section-head h2{color:#24344f;font-size:14px}
+  .cockpit-new-badge{display:inline-block;margin-left:6px;padding:0 5px;border-radius:8px;background:#e8f7ee;color:#15803d;font-size:9px;font-weight:600;vertical-align:1px}
   .cockpit-data-section-head p{margin-top:4px;color:#8995a6;font-size:10px}
   .cockpit-data-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}
   .cockpit-data-card{min-height:250px;padding:12px}
@@ -554,7 +555,8 @@
         </article>
         <section class="cockpit-data-section" aria-labelledby="cockpit-data-heading">
           <div class="cockpit-data-section-head">
-            <div><h2 id="cockpit-data-heading">全球关键数据</h2><p id="cockpit-data-description">点击“地图查看”可在世界地图中查看该指标</p></div>
+            <div><h2 id="cockpit-data-heading">全球关键数据</h2><p id="cockpit-data-description">点击“地图查看”可在世界地图中查看该指标</p><p id="cockpit-ontology-line">正在读取资源本体状态…</p></div>
+            <button class="btn" type="button" id="cockpit-ontology-update" onclick="triggerOntologyUpdate()">立即更新本体</button>
           </div>
           <div class="cockpit-data-grid" id="cockpit-data-grid"></div>
         </section>
@@ -974,6 +976,80 @@ function toggleWorkspaceView(){
 function cockpitRequest(path){
   return requestMcpGateway(path);
 }
+/* 驾驶舱的图层与指标由网关下发；本体更新器新增的指标无需改页面即可出现。读取失败时沿用页面内置配置。 */
+async function loadCockpitConfig(){
+  try{
+    const config=await cockpitRequest("/api/cockpit-config");
+    Object.entries(config.indicators || {}).forEach(([indicatorId,meta])=>{
+      if(!meta || typeof meta.shortTitle!=="string") return;
+      COCKPIT_INDICATOR_META[indicatorId]={
+        title:String(meta.title || meta.shortTitle),
+        shortTitle:String(meta.shortTitle),
+        unit:String(meta.unit || ""),
+        isNew:Boolean(meta.isNew),
+      };
+    });
+    Object.entries(config.layers || {}).forEach(([layerName,layer])=>{
+      if(!layer || !Array.isArray(layer.indicators)) return;
+      const indicators=layer.indicators.filter(indicatorId=>COCKPIT_INDICATOR_META[indicatorId]);
+      if(!indicators.length) return;
+      COCKPIT_LAYER_CONFIG[layerName]={
+        icon:String(layer.icon || COCKPIT_LAYER_CONFIG[layerName]?.icon || "◈"),
+        description:String(layer.description || COCKPIT_LAYER_CONFIG[layerName]?.description || ""),
+        indicators,
+      };
+    });
+  }catch(error){
+    /* 旧版网关没有该接口：继续使用内置配置。 */
+  }
+}
+function formatOntologyTime(value){
+  const date=new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN",{hour12:false,month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+}
+async function refreshOntologyLine(){
+  const line=document.getElementById("cockpit-ontology-line");
+  const button=document.getElementById("cockpit-ontology-update");
+  if(!line) return;
+  try{
+    const payload=await cockpitRequest("/api/ontology/status");
+    const overview=payload.overview || {};
+    const update=payload.update || {};
+    const types=overview.entities_by_type || {};
+    const last=update.last_finished_run;
+    const discovery=last?.stats?.discovery || {};
+    const cockpit=last?.stats?.cockpit || {};
+    const parts=[
+      `资源本体：${overview.resources ?? "—"} 个资源 · ${types.Capability ?? "—"} 个能力 · ${types.Industry ?? "—"} 个行业`,
+      last ? `上次更新 ${formatOntologyTime(last.finished_at)}（新增资源 ${discovery.registered ?? 0}，新增指标 ${cockpit.added ?? 0}）` : "尚未运行过自动更新",
+      update.running ? "正在更新…" : (update.next_due_at ? `下次 ${formatOntologyTime(update.next_due_at)}` : ""),
+      `数据库 ${update.storage?.db_mb ?? "—"} / ${update.storage?.max_db_mb ?? "—"} MB`,
+    ];
+    if(update.storage && !update.storage.discovery_allowed) parts.push("已达存储上限，暂停新增");
+    line.textContent=parts.filter(Boolean).join(" ｜ ");
+    if(button) button.disabled=Boolean(update.running);
+    return Boolean(update.running);
+  }catch(error){
+    line.textContent=`资源本体状态读取失败：${error.message}`;
+    return false;
+  }
+}
+async function triggerOntologyUpdate(){
+  const button=document.getElementById("cockpit-ontology-update");
+  button.disabled=true;
+  try{
+    await requestMcpGateway("/api/ontology/update",{method:"POST",body:"{}"});
+    for(let attempt=0;attempt<90;attempt+=1){
+      await new Promise(resolve=>setTimeout(resolve,4000));
+      if(!(await refreshOntologyLine())) break;
+    }
+    await refreshCockpit();
+  }catch(error){
+    document.getElementById("cockpit-ontology-line").textContent=`本体更新启动失败：${error.message}`;
+  }finally{
+    button.disabled=false;
+  }
+}
 const UTIL_GRADE_COLORS={L3_verified_live:'#22c55e',L2_api_endpoint_known:'#38bdf8',L1_installable_library:'#a78bfa',L0_reference_only:'#64748b',Lx_unknown:'#f59e0b'};
 function showResourceUtil(){
   document.getElementById("resource-util-overlay").classList.add("show");
@@ -1085,6 +1161,13 @@ function renderCockpitDataCards(indicators){
     const titleBlock=document.createElement("div");
     const title=document.createElement("h3");
     title.textContent=meta.shortTitle;
+    if(meta.isNew){
+      const badge=document.createElement("span");
+      badge.className="cockpit-new-badge";
+      badge.textContent="新";
+      badge.title="由本体更新器自动上新的指标";
+      title.appendChild(badge);
+    }
     const subtitle=document.createElement("p");
     subtitle.id=`cockpit-data-period-${slug}`;
     subtitle.textContent="正在获取各国最新数据…";
@@ -1285,7 +1368,7 @@ async function selectCockpitDomain(domainId){
     const meta=COCKPIT_INDICATOR_META[indicatorId];
     const option=document.createElement("option");
     option.value=indicatorId;
-    option.textContent=`${meta.shortTitle}（${meta.unit}）`;
+    option.textContent=`${meta.isNew ? "【新】" : ""}${meta.shortTitle}${meta.unit ? `（${meta.unit}）` : ""}`;
     return option;
   }));
   selector.value=config.indicators[0];
@@ -1310,6 +1393,8 @@ async function refreshCockpit(){
   const refreshButton=document.getElementById("cockpit-refresh");
   refreshButton.disabled=true;
   try{
+    await loadCockpitConfig();
+    refreshOntologyLine();
     const resources=await cockpitRequest("/api/resource-domains");
     cockpitDomains=resources.domains || [];
     if(!cockpitDomains.length) throw new Error("资源目录没有返回可用领域");

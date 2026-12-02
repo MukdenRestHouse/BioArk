@@ -193,6 +193,45 @@ class ResourceLifecycleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             asyncio.run(lifecycle.monitor_resources(26))
 
+    def test_monitor_adds_https_scheme_to_legacy_bare_source_url(self):
+        requests = []
+
+        class FakeResponse:
+            status_code = 200
+            headers = {}
+
+        class FakeClient:
+            def __init__(self, **_kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_args):
+                return False
+
+            async def head(self, url):
+                requests.append(url)
+                return FakeResponse()
+
+        with (
+            patch.object(lifecycle, "_resolve_public_host", return_value=True),
+            patch("resource_registry.lifecycle.httpx.AsyncClient", FakeClient),
+        ):
+            result = asyncio.run(
+                lifecycle._check_source(
+                    {
+                        "resource_id": "GB-TEST",
+                        "resource_name": "Test Source",
+                        "source_url": "data.example.org",
+                    },
+                    asyncio.Semaphore(1),
+                )
+            )
+
+        self.assertEqual(requests, ["https://data.example.org"])
+        self.assertEqual(result["status"], "healthy")
+
     def test_knowledge_graph_ingestion_is_idempotent_and_requires_evidence(self):
         payload = {
             "source_resource_id": "GB-TEST",

@@ -21,7 +21,7 @@ BioArk 是一个**本地优先**的资源接入与智能体实验平台：以 `r
 | Agent | 1 个总控 + 9 个专业 Agent（含资源智能、模型智能与互联网研究）+ 可审查启用的「可复用 Agent」机制 | `web_gateway.py` |
 | 资源自治 | 候选发现、模型评估、只读 REST 脚手架生成、人工审批、HEAD 监控、带溯源的图谱入库已实现；当前数据库表中**尚无实际候选/提案/图谱记录** | `resource_registry/lifecycle.py` |
 | 模型问答增益 | 3 组配对测试工具均成功调用，其中 2 组回答引用了返回数据标记；Europe PMC 组 0/6 标记命中——**调用成功不等于正确引用** | `reports/mcp_answer_gain_20261118_102431.json` |
-| 测试 | 242 个单元测试全部通过（约 8 秒） | `python -m unittest discover -s tests -q` |
+| 测试 | 248 个单元测试全部通过 | `python -m unittest discover -s tests -q` |
 | 数据库演进 | SQLite 为当前唯一运行库；PostgreSQL + PostGIS 仅提供建表 SQL 与 Docker Compose，未接入运行链路 | `knowledge_base/sql/001_init_postgres.sql` |
 | 版本管理 | 当前目录由 Git 管理；修改前请检查工作区差异并备份重要数据 | `git status --short` |
 
@@ -55,7 +55,7 @@ BioArk 是一个**本地优先**的资源接入与智能体实验平台：以 `r
 网关每次调用按请求拉起子进程，**不接受浏览器传入任意命令、模块路径或 shell 表达式**；允许列表来自 `config/mcp_servers.json`。
 
 ### 2.3 Web 网关与前端
-- `web_gateway.py`（API **v9**）：仅绑定 `127.0.0.1`，默认端口 8765（`GLOBALBRAIN_WEB_PORT` 可覆盖）；同时提供静态页面与同源 API。
+- `web_gateway.py`（API **v10**）：仅绑定 `127.0.0.1`，默认端口 8765（`GLOBALBRAIN_WEB_PORT` 可覆盖）；同时提供静态页面与同源 API。
 - **BioArk 系统提示词框架**：`bioark_prompt.py` 是全系统"基础版"提示词的单一事实来源，集中定义 BioArk 角色定位、基本回答原则、工具调用原则、专业分析原则（生命科学/生物医药 + 金融企业分析）、金融分析规则与回答风格六大部分。总控 Agent、基础问答与专业 Agent 三层提示词统一经 `with_foundation()` 把这些基础原则置于各自运行细则之前——要调整 BioArk 的基础行为，只改这一个文件即可全系统生效，无需逐处修改网关代码。运行细则（智能路由触发条件、拒绝检测降级、MCP 工具约束、安全边界）仍保留在 `web_gateway.py`。提示词已按本地模型速度做过精简：基础框架 1363→744 字，总控细则约 2400→1223 字，并加入“默认 300 字内、用户要求深入再展开”的简洁约束——实测同一问题生成 token 数明显下降，端到端耗时随之缩短。
 - **对话链路（智能路由）**：总控 Agent 默认直接回答——通用常识、企业背景、科普、概念解释、基于上下文的追问、写作翻译等一律不委派；仅当用户明确要求实时数据/最新论文/最新审批、点名 Agent、确需额外专业模型能力时才委派专业 Agent。委派后专业 Agent 仅能发现其职责范围内的 MCP 工具；目录缓存 60 秒，配置变更会生成新缓存键。各 Agent 按需裁剪工具列表，避免把全部工具 schema 一并交给小模型；当专业 Agent 返回"无法提供"类拒绝回答时，系统会确定性检测（`_is_refusal_answer`，中英文拒绝短语且无实质内容）并在工具结果中标注 `refusal_detected`，总控据此用自身知识补充回答；若总控仍复述拒绝语，会再执行一次有界补充轮次，并明确标注哪些结论未经实时核验。带有边界说明的回答（如"无法核验最新数据，但一般而言……"）不会被误判为拒绝。显示真实执行阶段、当前 Agent 与工具调用，不展示模型思维链。单轮限制：20 条消息 × 8000 字、工具 4 轮/8 次、Agent 3 轮/6 次、请求体 64 KiB。
 - **工具使用方式**：工具通过对话链路自动调用（专业 Agent 从共享工具池选择）；原「MCP 工具工作台」手动调用面板与「资源自治中心」操作面板已从前端移除——两者面向开发者调试，对终端用户无实际意义。后端 MCP 服务与 HTTP API 全部保留，可继续通过对话或外部 MCP 客户端调用。
@@ -139,15 +139,33 @@ BioArk 是一个**本地优先**的资源接入与智能体实验平台：以 `r
 
 ---
 
-### 2.9 量化预测、行业/能力本体与自动更新（2026-12-02）
+### 2.9 通用工具调度、调用绑定、行业/能力本体与自动更新（2026-12-02）
 
-**股票等价格预测（`forecast_stock`）**
+**规划 → 选工具 → 调用 → 校验 → 汇总（`task_engine.py`）**
 
-- 问"某股票/指数/ETF 未来走势、目标价、估计股价"时，网关不再让模型挑工具，而是走确定性流程（`web_gateway._stock_forecast_chat` + `stock_forecast_flow.py`）：代码解析预测期限 → 模型只负责指出标的名称（必须是用户原话里出现的文字）→ 调用 `forecast_stock` → 代码渲染全部数字 → 模型写一段解读。
-- `forecast_stock(company_or_symbol, horizon_days)` 接受中英文名称或代码（贵州茅台、600519、00700、AAPL、沪深300）。名称经腾讯财经检索解析；日线取腾讯前复权 K 线（最多 800 根），失败回退 Yahoo。A 股和港股此前因 Yahoo 不认裸代码和中文名而拿不到历史行情，现已可用。
+- 每个问题先由本地 qwen3.5:9b 规划：要么直接回答，要么拆成最多 4 步，每步只填一个受控能力 id，并标明该系统当前已有工具的能力（`［已有工具］`）；代码据此从绑定表取出候选工具，模型再从候选里选一个并填参数。
+- 参数按名字从前一步结果继承；目标 ID 有歧义时自动换备选值重试；缺少必填参数时把该参数的示例/默认值提示给模型。单步最多尝试 3 次；某能力没有工具时最多现场接入 1 次，仍不成功就如实报缺口。
+- 每次调用都检查错误与空结果，压缩后作为下一步输入；汇总只允许使用工具返回的数字，并自动附上工具与来源。答案里出现工具结果中不存在的小数或百分比会附 warning。规划失败或引擎异常时回退到原来的主 Agent 链路。
+- 已验证的例子：问"EGFR 有哪些已上市靶向药、活性如何"时，规划出 bio.entity → bio.molecule 两步，自动选中 ChEMBL 靶点检索和活性接口、取到 IC50（目标 ID 错误时自动换备选 ID），约 90 秒；问股价时选 `forecast_stock`；"什么是 mRNA 疫苗"这类常识问题走直接回答，不调用工具。
+
+**调用绑定（`resource_registry/bindings.py`；种子 `ontology/seed/builtin_tools.jsonl`、`http_bindings.jsonl`）**
+
+- 两种绑定：`mcp_tool`（14 个内置 MCP 工具）和 `http_get`（声明式只读 GET：base_url、path、query_params、result_path 和输入声明）。8 个 HTTP 绑定已用真实请求验证：UniProt、ChEMBL 靶点/活性、PubChem、openFDA 不良事件/审批、Ensembl、UN Comtrade。
+- 绑定只接受公网 https，禁止 IP 字面量、凭据、非 443 端口、查询串和 `..`；占位符必须与声明的输入一一对应。没有任何生成的代码被安装或执行——绑定只是一条请求的数据描述。
+- 只有真实调用返回过数据才标 `verified`；自动生成的绑定连续失败 3 次会被停用；内置工具要有成功调用记录才算 `verified_callable`。选工具时优先已验证、成功率高的绑定。
+- 模型只负责"选哪个、填什么参数"，同一套机制对股票、行情、文献、化合物、基因、贸易、宏观指标一视同仁；扩展能力只需增加能力节点和绑定，不必写对话分支。
+
+**缺工具时自动接入（`resource_registry/acquisition.py`）**
+
+- 某能力没有可用绑定时：候选文档 = 该能力下已登记资源的官方地址（API 优先）+ 模型提议的公开 API 文档页（最多 2 个）。读取文档后由 9B 写出 `http_get` 规格。
+- 规格要通过结构校验，接口主机必须出现在文档里，并要用自己声明的示例参数真实调用一次、返回非空 JSON 数据，才会登记为 verified；结果路径猜错时按响应结构自动修正。失败的来源 7 天内不再重试。
+- 现阶段成功率不高：9B 能写出结构正确的规格，但语义细节常错；加上部分官方文档页读不到（实测 IMF 403、FAO 重定向过多），所以不是每个缺口都能当场补上。补不上时答案会明确写"缺少可调用工具"，不编造数值。
+
+**量化预测工具（`forecast_stock` / `forecast_time_series`）**
+
+- `forecast_stock(company_or_symbol, horizon_days)` 接受中英文名称或代码（贵州茅台、600519、00700、AAPL、沪深300）。名称经腾讯财经检索解析；日线取腾讯前复权 K 线（最多 800 根），失败回退 Yahoo——A 股和港股此前因 Yahoo 不认裸代码和中文名而拿不到历史行情，现已可用。期限上限 250 个交易日。
 - 预测由 `resource_registry/forecasting.py` 完成，纯标准库：五个透明模型（随机游走、漂移、AR(1)、Holt 阻尼趋势、均线回归）在所问期限上做滚动起点回测。只有误差比随机游走低 5% 以上、且互不重叠的回测窗口不少于 20 个时才采用该模型并给出方向；否则中枢取现值、**不判断涨跌**，只给 10%/50%/90% 分位情景和 80% 区间。
-- 模型解读受两道检查：出现数据里没有的小数或百分比、或在回测不支持方向时写了"可能上涨"之类的判断，解读会被整段丢弃，只保留量化结果并给出 warning。Ollama 不可用时仍返回量化结果。
-- 期限上限 250 个交易日；财报只覆盖 SEC 登记公司；新闻标题来自东方财富（中文）或 Yahoo（英文），未经核实。`forecast_time_series(values, horizon)` 对任意正值序列提供同样的回测预测。
+- 这是普通工具，不再是专用对话流程：是否预测、预测什么标的、多长时间，都由规划器决定。财报只覆盖 SEC 登记公司；新闻标题来自东方财富（中文）或 Yahoo（英文），未经核实。`forecast_time_series(values, horizon)` 对任意正值序列提供同样的回测预测。
 
 **本体基座（`resource_registry/ontology_base.py`，种子在 `ontology/seed/`，合计约 44 KB）**
 
@@ -198,7 +216,7 @@ python -m scripts.check_domain_catalog  # 期望：619 条映射全部可关联
 
 ### 启动面板
 
-**最简单**：双击 `start_dashboard.bat`。它会检查 `/api/health` 的 API 版本，只要不是当前版本（v9），就会自动结束占用 8765 的旧网关并拉起当前版本，然后在独立可见窗口启动网关、打开 `http://127.0.0.1:8765`。因此**代码升级到新 API 版本后不必手动关旧网关窗口**，启动器会自愈。
+**最简单**：双击 `start_dashboard.bat`。它会检查 `/api/health` 的 API 版本，只要不是当前版本（v10），就会自动结束占用 8765 的旧网关并拉起当前版本，然后在独立可见窗口启动网关、打开 `http://127.0.0.1:8765`。因此**代码升级到新 API 版本后不必手动关旧网关窗口**，启动器会自愈。
 
 启动器只结束命令行里含 `web_gateway` 的进程（沿父进程链一并清理），避免误杀普通 Python 进程；若 8765 被**非网关程序**占用，则给出明确报错而不强杀。注意 `.venv` 基于 Anaconda 创建（`pyvenv.cfg` 的 `home = C:\Users\huang\Anaconda3`），所以网关子进程显示为 `Anaconda3\python.exe` 是**正常**的，不是故障。
 
@@ -262,7 +280,7 @@ $env:GLOBALBRAIN_OLLAMA_MODEL = "qwen3.5:4b" # 切换聊天模型，只需改这
 
 ---
 
-## 4. API 速查（网关 v9）
+## 4. API 速查（网关 v10）
 
 **GET**
 
@@ -303,15 +321,22 @@ $env:GLOBALBRAIN_OLLAMA_MODEL = "qwen3.5:4b" # 切换聊天模型，只需改这
 ```
 global-brain-v2/
 ├── index.html                  # 单页前端：对话、资源驾驶舱、资源利用、审计
-├── web_gateway.py              # 本地 HTTP 网关 + Agent 编排（API v9）
+├── web_gateway.py              # 本地 HTTP 网关 + Agent 编排（API v10）
+├── task_engine.py              # 通用任务规划、工具选择、参数继承、结果汇总
 ├── start_dashboard.bat         # Windows 启动器（校验 API 版本并自动打开面板）
 ├── resource.xlsx               # 619 条资源总表（7 个工作表，原始输入）
 ├── resource_reflection.xlsx    # 能力映射/领域 MCP/插件契约等（代码读取「619资源能力映射」）
+├── ontology/seed/              # 行业/能力/模块/内置工具/HTTP 绑定种子（jsonl）
 ├── resource_registry/
 │   ├── db.py                   # SQLite 连接（GLOBALBRAIN_DB 可覆盖）
 │   ├── taxonomy.py             # 619 条分类分级回填 + 能力/MCP 映射入库
 │   ├── lifecycle.py            # 资源自治工作流与表结构
 │   ├── execution_trace.py      # 持久执行事件、脱敏、来源证据与因果关系
+│   ├── ontology_base.py        # 本体基座、资源-能力/行业挂接、能力检索
+│   ├── ontology_updater.py     # 每日信号刷新、GitHub 发现、驾驶舱指标、存储配额
+│   ├── bindings.py             # 调用绑定、参数校验、GET 执行与结果提取
+│   ├── acquisition.py          # 缺工具时从文档合成并验证新绑定
+│   ├── forecasting.py          # 纯标准库滚动回测预测
 │   └── registry.db             # 运行库：619 资源 + 分类/能力表 + 生命周期表
 ├── mcp_servers/
 │   ├── registry_server.py / sample_sources_server.py
@@ -321,7 +346,7 @@ global-brain-v2/
 │   ├── learned_agents_server.py   # 已批准 Agent 的 MCP 复用
 │   └── README.md               # 八域工具清单
 ├── scripts/                    # 当前使用的离线流水线（导入/统计/审计/评估/基准）
-├── tests/                      # 242 个 unittest 测试
+├── tests/                      # 248 个 unittest 测试
 ├── agents/ connectors/         # 职责说明与连接器开发规范
 ├── config/
 │   ├── mcp_servers.json        # 网关实际加载的 14 个服务定义（{python}/{project_root} 占位符）
@@ -358,7 +383,7 @@ global-brain-v2/
 python -m unittest discover -s tests -v
 ```
 
-242 个测试覆盖：量化预测与回测、股票预测对话流程、行业/能力本体与自动更新、网关健康/API 版本、Agent 路由与工具白名单、Ollama 工具调用回环、World Bank 指标白名单与错误处理、MCP 客户端调用、URL 审计进度/中断、资源接入评估一对一连接约束、生命周期审批/SSRF 防护/知识图谱证据、Agent 批量评估续跑、问答增益基准数据提取、OpenAlex/Wikipedia/DuckDuckGo/页面读取的安全边界、行情快照与历史序列分离、SEC 财报与公司/新闻接口、金融分析工作流与证据充分性门槛、股票预测强制路由及不足数据拦截、工具参数格式兼容、股票代码注入与金融页跳转防护、能力缺口自动发现与已学 Agent 的 MCP 调用限制、资源分类分级回填与幂等性、目录/资源桥工具诊断、资源利用 API 与缺表降级、FTS5 本体检索及安全 URL 同步、GitHub 资源/模型发现信号、执行详情中的提示词哈希与 token 统计、MCP 工具缓存与 Agent 工具池裁剪、总控智能路由 prompt、专业 Agent 拒绝降级、Ollama 上下文/思考选项、SSE 流式转发及 BioArk 提示词框架。
+248 个测试覆盖：通用任务规划与工具选择、参数继承与备选 ID 重试、调用绑定与 SSRF 约束、缺工具自动接入、量化预测与回测、行业/能力本体与自动更新、网关健康/API 版本、Agent 路由与工具白名单、Ollama 工具调用回环、World Bank 指标白名单与错误处理、MCP 客户端调用、URL 审计进度/中断、资源接入评估一对一连接约束、生命周期审批/SSRF 防护/知识图谱证据、Agent 批量评估续跑、问答增益基准数据提取、OpenAlex/Wikipedia/DuckDuckGo/页面读取的安全边界、行情快照与历史序列分离、SEC 财报与公司/新闻接口、金融分析工作流与证据充分性门槛、股票预测工具及不足数据拦截、工具参数格式兼容、股票代码注入与金融页跳转防护、能力缺口自动发现与已学 Agent 的 MCP 调用限制、资源分类分级回填与幂等性、目录/资源桥工具诊断、资源利用 API 与缺表降级、FTS5 本体检索及安全 URL 同步、GitHub 资源/模型发现信号、执行详情中的提示词哈希与 token 统计、MCP 工具缓存与 Agent 工具池裁剪、总控智能路由 prompt、专业 Agent 拒绝降级、Ollama 上下文/思考选项、SSE 流式转发及 BioArk 提示词框架。
 
 常用人工核验：
 

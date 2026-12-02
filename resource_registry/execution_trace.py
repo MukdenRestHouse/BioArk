@@ -164,6 +164,23 @@ def initialize_schema() -> None:
             );
             CREATE INDEX IF NOT EXISTS idx_execution_events_task
                 ON execution_events(task_id, started_at);
+            CREATE TABLE IF NOT EXISTS execution_model_events (
+                event_id TEXT PRIMARY KEY,
+                task_id TEXT NOT NULL REFERENCES execution_tasks(task_id),
+                step_id TEXT NOT NULL,
+                model_id TEXT NOT NULL,
+                prompt_sha256 TEXT NOT NULL,
+                status TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                finished_at TEXT NOT NULL,
+                duration_ms INTEGER NOT NULL,
+                prompt_tokens INTEGER,
+                completion_tokens INTEGER,
+                error_type TEXT NOT NULL DEFAULT '',
+                UNIQUE(task_id, step_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_execution_model_events_task
+                ON execution_model_events(task_id, started_at);
             CREATE TABLE IF NOT EXISTS execution_evidence (
                 evidence_id TEXT PRIMARY KEY,
                 task_id TEXT NOT NULL REFERENCES execution_tasks(task_id),
@@ -199,6 +216,58 @@ def current_task_id() -> str | None:
 
 def current_source() -> str:
     return _ACTIVE_SOURCE.get()
+
+
+def record_model_call(
+    model_id: str,
+    prompt: dict | list,
+    duration_ms: int,
+    token_usage: dict | None = None,
+    error: Exception | None = None,
+) -> str | None:
+    context = _ACTIVE_TASK.get()
+    if context is None:
+        return None
+    initialize_schema()
+    context.step_count += 1
+    step_id = f"step_{context.step_count:03d}"
+    event_id = str(uuid.uuid4())
+    serialized_messages = json.dumps(
+        prompt, ensure_ascii=False, sort_keys=True, default=str
+    )
+    prompt_sha256 = hashlib.sha256(serialized_messages.encode("utf-8")).hexdigest()
+
+    def safe_count(key):
+        value = (token_usage or {}).get(key)
+        return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+    started_at = datetime.fromtimestamp(
+        datetime.now(timezone.utc).timestamp() - max(0, duration_ms) / 1000,
+        timezone.utc,
+    ).isoformat()
+    with _connect() as conn:
+        conn.execute(
+            """INSERT INTO execution_model_events
+               (event_id, task_id, step_id, model_id, prompt_sha256, status,
+                started_at, finished_at, duration_ms, prompt_tokens,
+                completion_tokens, error_type)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                event_id,
+                context.task_id,
+                step_id,
+                redact_text(str(model_id), 120),
+                prompt_sha256,
+                "failed" if error is not None else "success",
+                started_at,
+                _now(),
+                max(0, int(duration_ms)),
+                safe_count("prompt_eval_count"),
+                safe_count("eval_count"),
+                type(error).__name__ if error is not None else "",
+            ),
+        )
+    return event_id
 
 
 @contextmanager
@@ -505,6 +574,51 @@ def _event_payload(row, admin: bool = False) -> dict:
     return event
 
 
+def _model_event_payload(row, admin: bool = False) -> dict:
+    event = {
+        "event_id": row["event_id"],
+        "step_id": row["step_id"],
+        "event_type": "model_call",
+        "tool_name": f"本地模型 · {row['model_id']}",
+        "model_id": row["model_id"],
+        "status": row["status"],
+        "started_at": row["started_at"],
+        "duration_ms": row["duration_ms"],
+        "input_summary": "本地模型请求；未保存提示词正文。",
+        "parameters": {
+            "prompt_sha256": row["prompt_sha256"],
+            "prompt_tokens": row["prompt_tokens"],
+            "completion_tokens": row["completion_tokens"],
+        },
+        "output_summary": (
+            f"模型生成 {row['completion_tokens']} 个 token。"
+            if row["completion_tokens"] is not None
+            else "本地模型调用已完成。"
+            if row["status"] == "success"
+            else "本地模型调用失败。"
+        ),
+        "error_summary": (
+            f"本地模型调用失败（{row['error_type']}）。"
+            if row["status"] == "failed"
+            else ""
+        ),
+        "evidence_ids": [],
+    }
+    if admin:
+        event.update(
+            {
+                "server_id": "ollama-local",
+                "server_name": "本地 Ollama",
+                "server_version": "unknown",
+                "source": "qwen",
+                "finished_at": row["finished_at"],
+                "permission_info": "仅调用本机配置的 Ollama 模型；提示词正文不入日志。",
+                "error_type": row["error_type"],
+            }
+        )
+    return event
+
+
 _EVENT_COLUMNS = """
     task_id, event_id, step_id, event_type, tool_name, server_id, server_name,
     server_version, source, status, started_at, finished_at, duration_ms,
@@ -528,7 +642,17 @@ def get_task_execution(task_id: str, admin: bool = False) -> dict | None:
                 WHERE task_id = ? ORDER BY started_at, step_id""",
             (task_id,),
         ).fetchall()
+        model_rows = conn.execute(
+            """SELECT event_id, task_id, step_id, model_id, prompt_sha256, status,
+                      started_at, finished_at, duration_ms, prompt_tokens,
+                      completion_tokens, error_type
+               FROM execution_model_events WHERE task_id = ?
+               ORDER BY started_at, step_id""",
+            (task_id,),
+        ).fetchall()
     events = [_event_payload(row, admin=admin) for row in rows]
+    events.extend(_model_event_payload(row, admin=admin) for row in model_rows)
+    events.sort(key=lambda event: (event["started_at"], event["step_id"]))
     return {
         "task": dict(task),
         "events": events,
@@ -556,7 +680,28 @@ def get_admin_execution_events(task_id: str | None = None, limit: int = 500) -> 
                     ORDER BY started_at DESC LIMIT ?""",
                 (safe_limit,),
             ).fetchall()
-    return [_event_payload(row, admin=True) for row in rows]
+        if task_id:
+            model_rows = conn.execute(
+                """SELECT event_id, task_id, step_id, model_id, prompt_sha256, status,
+                          started_at, finished_at, duration_ms, prompt_tokens,
+                          completion_tokens, error_type
+                   FROM execution_model_events WHERE task_id = ?
+                   ORDER BY started_at DESC LIMIT ?""",
+                (task_id, safe_limit),
+            ).fetchall()
+        else:
+            model_rows = conn.execute(
+                """SELECT event_id, task_id, step_id, model_id, prompt_sha256, status,
+                          started_at, finished_at, duration_ms, prompt_tokens,
+                          completion_tokens, error_type
+                   FROM execution_model_events
+                   ORDER BY started_at DESC LIMIT ?""",
+                (safe_limit,),
+            ).fetchall()
+    events = [_event_payload(row, admin=True) for row in rows]
+    events.extend(_model_event_payload(row, admin=True) for row in model_rows)
+    events.sort(key=lambda event: event["started_at"], reverse=True)
+    return events[:safe_limit]
 
 
 def _confidence_for(evidence: list[dict]) -> tuple[str, dict]:

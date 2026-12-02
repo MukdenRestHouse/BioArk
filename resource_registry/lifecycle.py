@@ -749,6 +749,13 @@ def _resolve_public_host(host: str) -> bool:
     return bool(addresses) and all(ipaddress.ip_address(item[4][0]).is_global for item in addresses)
 
 
+def _normalize_monitor_source_url(value: str) -> str:
+    candidate = value.strip()
+    if "://" not in candidate:
+        candidate = "https://" + candidate
+    return _public_https_url(candidate)
+
+
 async def _check_source(resource: dict[str, Any], semaphore: asyncio.Semaphore) -> dict[str, Any]:
     resource_id = resource["resource_id"]
     source_url = resource["source_url"]
@@ -759,7 +766,7 @@ async def _check_source(resource: dict[str, Any], semaphore: asyncio.Semaphore) 
     detail = ""
     response_ms = None
     try:
-        url = _public_https_url(source_url)
+        url = _normalize_monitor_source_url(source_url)
         host = urlsplit(url).hostname
         if not await asyncio.to_thread(_resolve_public_host, host):
             raise ValueError("Hostname did not resolve exclusively to public IP addresses")

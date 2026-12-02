@@ -7,7 +7,7 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote
 
@@ -64,12 +64,18 @@ def _is_zero_price(model: dict[str, Any]) -> bool:
         return False
 
 
-async def _get_json(url: str, params: dict[str, str | int] | None = None) -> Any:
-    headers = {"User-Agent": "BioArk-Model-Intelligence/1.0 (read-only model discovery)"}
+async def _get_json(
+    url: str,
+    params: dict[str, str | int] | None = None,
+    headers: dict[str, str] | None = None,
+) -> Any:
+    request_headers = {"User-Agent": "BioArk-Model-Intelligence/1.0 (read-only model discovery)"}
+    if headers:
+        request_headers.update(headers)
     async with httpx.AsyncClient(
         timeout=30.0,
         follow_redirects=False,
-        headers=headers,
+        headers=request_headers,
     ) as client:
         response = await client.get(url, params=params)
         response.raise_for_status()
@@ -124,7 +130,36 @@ def _candidate_from_github(item: dict[str, Any]) -> dict[str, Any] | None:
         "verification_status": "candidate_unverified",
         "evidence": "GitHub repository search metadata; confirm it actually contains model weights or inference code.",
         "description": item.get("description") or "",
+        "stars": item.get("stargazers_count"),
+        "topics": item.get("topics") if isinstance(item.get("topics"), list) else [],
+        "archived": item.get("archived"),
+        "fork": item.get("fork"),
+        "language": item.get("language"),
+        "open_issues": item.get("open_issues_count"),
     }
+
+
+def _github_repository_query(query: str) -> str:
+    qualifiers = []
+    if not re.search(r"\bstars\s*:", query, re.IGNORECASE):
+        qualifiers.append("stars:>50")
+    if not re.search(r"\bpushed\s*:", query, re.IGNORECASE):
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=365)).date().isoformat()
+        qualifiers.append(f"pushed:>{cutoff}")
+    if not re.search(r"\barchived\s*:", query, re.IGNORECASE):
+        qualifiers.append("archived:false")
+    return " ".join((query.strip(), *qualifiers))
+
+
+def _github_request_headers() -> dict[str, str]:
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    token = os.getenv("GITHUB_TOKEN", "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
 
 
 def _candidate_from_openrouter(item: dict[str, Any]) -> dict[str, Any] | None:
@@ -204,7 +239,11 @@ async def _search_source(
             search_terms += f" org:{PUBLISHERS[publisher.casefold()]}"
         payload = await _get_json(
             GITHUB_REPOSITORY_SEARCH_API,
-            {"q": search_terms, "per_page": limit, "sort": "updated", "order": "desc"},
+            {
+                "q": _github_repository_query(search_terms),
+                "per_page": min(max(limit, 10), 100),
+            },
+            headers=_github_request_headers(),
         )
         rows = payload.get("items", []) if isinstance(payload, dict) else []
         return [

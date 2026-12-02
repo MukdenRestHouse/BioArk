@@ -1,0 +1,74 @@
+{"id":"cap.ai","n":"人工智能与模型","p":"大模型推理、微调、评测和智能体编排"}
+{"id":"cap.ai.llm_inference","n":"大模型推理与部署","p":"在本地或服务端加载并运行大语言模型","up":"cap.ai","d":["A"],"k":["推理引擎","推理","开放权重","大模型","llm","inference","gguf","ollama","vllm","llama"],"w":["topic:llm-inference"]}
+{"id":"cap.ai.finetune","n":"模型微调与训练","p":"对开放权重模型做微调、量化和训练","up":"cap.ai","d":["A"],"k":["微调","训练框架","模型量化","权重量化","fine-tun","lora","peft"]}
+{"id":"cap.ai.agent","n":"智能体编排与工具协议","p":"多步任务规划、工具调用、MCP 和多智能体协作","up":"cap.ai","d":["A"],"k":["智能体","编排框架","agent","mcp","工具调用","工作流编排","langgraph","autogen"],"w":["topic:mcp-server","topic:ai-agents framework"]}
+{"id":"cap.ai.embedding","n":"向量检索与嵌入","p":"文本向量化、向量数据库和语义检索","up":"cap.ai","d":["A"],"k":["向量数据库","向量","embedding","嵌入","语义检索","rag","检索增强"],"w":["topic:vector-database"]}
+{"id":"cap.ai.nlp","n":"文本抽取与自然语言处理","p":"分词、实体识别、关系抽取、情感分类和翻译","up":"cap.ai","d":["A"],"k":["nlp","自然语言","实体识别","分词","情感","文本挖掘","命名实体","翻译"],"w":["topic:named-entity-recognition","financial sentiment analysis"]}
+{"id":"cap.ai.vision","n":"图像与遥感视觉分析","p":"图像分类、分割、目标检测和影像判读","up":"cap.ai","d":["A","B"],"k":["图像","分割","目标检测","影像分析","计算机视觉","segmentation","vision"]}
+{"id":"cap.data","n":"数据工程与知识组织","p":"数据接入、存储、处理、知识图谱和可视化"}
+{"id":"cap.data.pipeline","n":"数据集成与管道编排","p":"抽取、转换、加载和调度数据流","up":"cap.data","d":["A"],"k":["数据集成","数据编排","etl","管道","调度","airflow","流处理","数据接入","kafka"]}
+{"id":"cap.data.lakehouse","n":"数据湖仓与分析引擎","p":"表格式存储、列式查询和大规模分析","up":"cap.data","d":["A"],"k":["湖仓","数据湖","数据仓库","olap","列式","查询引擎","数据平台","duckdb","iceberg","parquet"]}
+{"id":"cap.data.kg","n":"知识图谱与图数据库","p":"实体关系建模、图存储和图查询","up":"cap.data","d":["A"],"k":["知识图谱","图数据库","本体","ontology","rdf","sparql","neo4j","图谱"],"w":["topic:knowledge-graph"]}
+{"id":"cap.data.search","n":"全文检索","p":"文档索引和关键词检索","up":"cap.data","d":["A"],"k":["全文检索","搜索引擎","检索引擎","elasticsearch","lucene","索引"]}
+{"id":"cap.data.viz","n":"可视化与仪表盘","p":"图表、地图和交互式仪表盘","up":"cap.data","d":["A"],"k":["可视化","仪表盘","dashboard","图表","大屏","制图"]}
+{"id":"cap.data.catalog","n":"开放数据目录与统计门户","p":"按主题发布可下载的公共统计数据","up":"cap.data","d":["D","F"],"k":["开放数据","数据门户","统计数据库","统计门户","数据目录","open data"]}
+{"id":"cap.ts","n":"时间序列与统计建模","p":"序列预测、波动率、回测和统计推断"}
+{"id":"cap.ts.forecast","n":"时间序列预测","p":"给定历史序列输出未来区间预测","up":"cap.ts","d":["A","D"],"k":["时间序列预测","时序预测","预测模型","forecast","prophet","arima","时间序列模型","计量与预测"],"q":["预测","走势","估计","未来","趋势外推"],"w":["topic:time-series-forecasting","topic:forecasting"]}
+{"id":"cap.ts.backtest","n":"回测与策略评估","p":"用历史数据滚动检验预测或交易策略","up":"cap.ts","d":["D"],"k":["回测","backtest","策略评估","量化框架","量化回测"],"q":["回测","跑赢"],"w":["topic:backtesting"]}
+{"id":"cap.ts.volatility","n":"波动率与风险度量","p":"波动率估计、风险价值和回撤分析","up":"cap.ts","d":["D"],"k":["波动率","风险价值","var","garch","风险度量","风险模型"],"q":["波动","风险"]}
+{"id":"cap.stats.regression","n":"回归与因果推断","p":"回归、格兰杰检验、面板和因果效应估计","up":"cap.ts","d":["A","D"],"k":["回归","因果","计量","econometric","causal","面板","统计建模","statsmodels"],"w":["topic:causal-inference"]}
+{"id":"cap.stats.optimization","n":"优化与运筹","p":"线性规划、整数规划和调度优化","up":"cap.ts","d":["A","D"],"k":["优化","运筹","规划求解","求解器","路径规划","solver","调度优化"]}
+{"id":"cap.finance","n":"金融与企业","p":"行情、财报、估值、量化和企业信息"}
+{"id":"cap.finance.market_data","n":"证券行情数据","p":"股票、指数、基金的实时与历史行情","up":"cap.finance","d":["D"],"k":["行情","股票数据","证券数据","k线","股市","stock data","market data","akshare","tushare","yfinance"],"q":["股价","股票","指数","etf","行情","证券"],"w":["topic:stock-data","topic:market-data"]}
+{"id":"cap.finance.statements","n":"财务报表与公司披露","p":"上市公司财报、公告和监管申报","up":"cap.finance","d":["D"],"k":["财报","财务报表","公司披露","edgar","xbrl","年报","公告"],"q":["财报","营收","利润","估值","基本面"],"w":["topic:sec-edgar","topic:financial-statements"]}
+{"id":"cap.finance.quant","n":"量化投资与因子研究","p":"因子挖掘、组合构建和量化交易","up":"cap.finance","d":["D"],"k":["金融","量化","因子","投资组合","做市","套利","交易机器人","quant","portfolio","算法交易"],"w":["topic:quantitative-finance"]}
+{"id":"cap.finance.company","n":"企业与工商信息","p":"企业注册、股权、法人实体和机构标识","up":"cap.finance","d":["D"],"k":["企业","工商","公司注册","法人","股权","lei","company registry","机构实体"]}
+{"id":"cap.finance.commodity","n":"大宗商品与原料价格","p":"能源、金属、农产品和化工原料价格","up":"cap.finance","d":["D","C"],"k":["大宗商品","商品价格","期货","原料价格","commodity","价格指数","现货"],"q":["原料","价格","涨价","定价"],"w":["topic:commodities"]}
+{"id":"cap.econ.macro","n":"宏观经济统计","p":"GDP、物价、就业、利率、汇率等宏观指标","up":"cap.finance","d":["D"],"k":["宏观","gdp","cpi","利率","汇率","经济统计","国民经济","央行","fred","world bank","imf","oecd"],"q":["宏观","通胀","利率","汇率","经济"],"w":["topic:economic-data","topic:macroeconomics"]}
+{"id":"cap.trade","n":"贸易与物流","p":"进出口、航运、航空和供应链"}
+{"id":"cap.trade.flows","n":"进出口贸易统计","p":"按国家和商品编码的进出口额与数量","up":"cap.trade","d":["E"],"k":["海关","贸易统计","进出口","comtrade","hs 编码","hs编码","贸易流","关税","trade statistics"],"q":["进出口","出口","进口","贸易"],"w":["comtrade trade data"]}
+{"id":"cap.trade.shipping","n":"航运与港口","p":"船舶位置、航线、港口和海运指数","up":"cap.trade","d":["E"],"k":["航运","海运","港口","船舶","ais","集装箱","vessel","shipping"]}
+{"id":"cap.trade.aviation","n":"航空运输","p":"航班、机场、空域和飞行轨迹","up":"cap.trade","d":["E"],"k":["航空","航班","机场","飞行","ads-b","空中交通","flight","aviation"]}
+{"id":"cap.trade.logistics","n":"供应链与物流","p":"仓储、运输路径、库存和供应风险","up":"cap.trade","d":["E","D"],"k":["供应链","物流","仓储","冷链","库存","supply chain","logistics","多式联运","货运"],"q":["供应链","物流","供应风险"]}
+{"id":"cap.trade.transport","n":"交通网络与出行","p":"道路、公共交通、路径和可达性","up":"cap.trade","d":["E"],"k":["交通","路网","公交","gtfs","出行","可达性","导航","routing","铁路"]}
+{"id":"cap.bio","n":"生物医药研究","p":"靶点、分子、蛋白、组学和文献证据"}
+{"id":"cap.bio.entity","n":"生物医学实体与知识库","p":"基因、蛋白、疾病、药物、通路等实体的查询和规范化","up":"cap.bio","d":["G"],"k":["基因","蛋白质数据库","疾病本体","通路","uniprot","知识库","生物医学实体","药物数据库","靶点数据库","chembl","drugbank"],"q":["靶点","药物","疾病","基因","蛋白"],"w":["topic:bioinformatics database","topic:biomedical knowledge"]}
+{"id":"cap.bio.literature","n":"文献与科研证据检索","p":"论文、专利和科研项目的检索与证据抽取","up":"cap.bio","d":["G","A"],"k":["文献","论文","pubmed","专利","学术","引文","scholar","openalex","crossref"],"q":["文献","论文","证据","综述"],"w":["topic:pubmed","topic:literature-mining"]}
+{"id":"cap.bio.molecule","n":"分子性质与化学信息学","p":"分子描述符、ADMET 预测、相似性和虚拟筛选","up":"cap.bio","d":["G"],"k":["分子","化学信息学","rdkit","admet","smiles","药物发现","虚拟筛选","cheminformatics","化合物"],"q":["成药性","分子","化合物","候选药物"],"w":["topic:cheminformatics","topic:drug-discovery"]}
+{"id":"cap.bio.docking","n":"分子对接与分子动力学","p":"蛋白-配体对接、结合自由能和动力学模拟","up":"cap.bio","d":["G"],"k":["分子对接","分子动力学","docking","gromacs","openmm","autodock","vina","动力学模拟"],"q":["对接","结合"],"w":["topic:molecular-docking","topic:molecular-dynamics"]}
+{"id":"cap.bio.structure","n":"蛋白质结构预测与分析","p":"结构预测、结构比对和结构数据库","up":"cap.bio","d":["G"],"k":["蛋白质结构","结构预测","alphafold","折叠","pdb","蛋白设计","protein structure","esm"],"q":["结构","折叠"],"w":["topic:protein-structure","topic:protein-design"]}
+{"id":"cap.bio.omics","n":"基因组与多组学分析","p":"序列比对、变异检测、单细胞和转录组分析","up":"cap.bio","d":["G"],"k":["基因组","测序","转录组","单细胞","变异","组学","比对","genom","rna-seq","scanpy","生物信息"],"w":["topic:single-cell","topic:genomics","topic:variant-calling"]}
+{"id":"cap.bio.synbio","n":"合成生物学与代谢工程","p":"基因线路设计、代谢网络建模和菌株改造","up":"cap.bio","d":["G"],"k":["合成生物","代谢工程","代谢模型","基因线路","菌株","sbol","cobra","酶工程","生物铸造"],"w":["topic:synthetic-biology","topic:metabolic-models"]}
+{"id":"cap.bio.bioprocess","n":"生物制造与工艺","p":"发酵、纯化、工艺放大和实验室自动化","up":"cap.bio","d":["G","D"],"k":["生物制造","发酵","生物工艺","实验室自动化","移液","工艺放大","bioprocess","lab automation","opentrons"],"w":["topic:laboratory-automation"]}
+{"id":"cap.clinical","n":"临床与公共卫生","p":"临床试验、医疗数据、药品监管和人群健康"}
+{"id":"cap.clinical.trials","n":"临床试验检索与分析","p":"试验注册信息、终点、入组和结果","up":"cap.clinical","d":["G"],"k":["临床试验","clinicaltrials","试验注册","入组","临床研究"],"q":["临床","试验","入组","终点"],"w":["topic:clinical-trials"]}
+{"id":"cap.clinical.records","n":"医疗数据标准与电子病历","p":"FHIR、OMOP 等数据标准和真实世界数据处理","up":"cap.clinical","d":["G"],"k":["电子病历","fhir","omop","hl7","真实世界","医疗数据标准","ehr","术语标准","snomed","icd"],"w":["topic:fhir","topic:omop"]}
+{"id":"cap.clinical.imaging","n":"医学影像分析","p":"CT、MRI、病理切片的分割与诊断辅助","up":"cap.clinical","d":["G"],"k":["医学影像","dicom","病理","放射","monai","ct","mri","影像组学"],"w":["topic:medical-imaging"]}
+{"id":"cap.clinical.regulatory","n":"药品监管与审批","p":"药品审批、不良事件、召回和标签","up":"cap.clinical","d":["G","F"],"k":["药品监管","审批","不良事件","召回","fda","ema","nmpa","药监","药品标签","openfda"],"q":["审批","获批","监管","上市许可"],"w":["openfda"]}
+{"id":"cap.health.epi","n":"流行病学与疾病监测","p":"传染病监测、疫情建模和疾病负担","up":"cap.clinical","d":["G","F"],"k":["流行病","传染病","疫情","疾病负担","监测","epidem","outbreak","疾病监测","gbd"],"q":["疫情","传播","发病率"],"w":["topic:epidemiology"]}
+{"id":"cap.health.stats","n":"卫生统计与人口健康","p":"卫生支出、医疗资源、预期寿命等人群指标","up":"cap.clinical","d":["F","G"],"k":["卫生统计","健康指标","who","预期寿命","卫生支出","人口健康","医疗资源","全球健康"]}
+{"id":"cap.earth","n":"地球与环境","p":"地理空间、遥感、气候、水文、灾害和农业"}
+{"id":"cap.earth.gis","n":"地理空间处理","p":"矢量和栅格处理、投影、空间索引和空间分析","up":"cap.earth","d":["A","B"],"k":["地理空间","gis","空间索引","矢量","栅格","投影","postgis","gdal","空间分析","地图","瓦片","地理编码"],"w":["topic:geospatial"]}
+{"id":"cap.earth.remote_sensing","n":"遥感影像获取与处理","p":"卫星影像检索、预处理和地表参数反演","up":"cap.earth","d":["B"],"k":["遥感","卫星影像","landsat","sentinel","modis","影像","earth observation","stac"],"w":["topic:remote-sensing"]}
+{"id":"cap.earth.climate","n":"气候与气象数据","p":"再分析、观测、气候模式和天气预报数据","up":"cap.earth","d":["B"],"k":["气候","气象","再分析","天气","era5","cmip","降水","气温","climate","weather"],"q":["气候","天气"],"w":["topic:climate-data"]}
+{"id":"cap.earth.hydro","n":"水文与水资源","p":"河流径流、地下水、水质和洪水模拟","up":"cap.earth","d":["B"],"k":["水文","地下水","径流","水资源","洪水","水质","hydrolog","流域"]}
+{"id":"cap.earth.ocean","n":"海洋与极地","p":"海温、海冰、洋流和极地观测","up":"cap.earth","d":["B"],"k":["海洋","海冰","极地","洋流","海温","ocean","南极","北极"]}
+{"id":"cap.earth.hazard","n":"自然灾害监测与评估","p":"地震、台风、野火、洪涝的监测和损失评估","up":"cap.earth","d":["B"],"k":["灾害","地震","台风","飓风","野火","火山","海啸","滑坡","应急","hazard","disaster"],"w":["topic:seismology"]}
+{"id":"cap.earth.agri","n":"农业与粮食安全","p":"作物模型、产量、粮价和粮食安全预警","up":"cap.earth","d":["B"],"k":["农业","作物","粮食","产量","土壤","fao","畜牧","渔业","饥荒","crop","营养"],"w":["topic:crop-model"]}
+{"id":"cap.earth.geology","n":"地质与矿产","p":"地质图、矿产储量、勘探和矿业数据","up":"cap.earth","d":["B","C"],"k":["矿产","地质","矿业","勘探","储量","mineral","地球化学","稀土","地形","高程","dem"]}
+{"id":"cap.energy","n":"能源系统","p":"油气、电力、新能源和能源统计"}
+{"id":"cap.energy.oil_gas","n":"油气生产与市场","p":"原油和天然气的产量、库存、管道与价格","up":"cap.energy","d":["C"],"k":["石油","原油","天然气","油气","lng","炼油","管道","opec","油田"],"q":["油价","原油","天然气"]}
+{"id":"cap.energy.power","n":"电力系统与电网计算","p":"潮流计算、机组组合、电网拓扑和电力市场","up":"cap.energy","d":["C"],"k":["电力","电网","潮流","发电","负荷","输电","power system","power flow","电力市场"],"w":["topic:power-systems"]}
+{"id":"cap.energy.renewable","n":"新能源与可再生资源评估","p":"风能、太阳能、储能和氢能的资源与出力模拟","up":"cap.energy","d":["C"],"k":["新能源","可再生","光伏","风电","太阳能","风能","储能","氢能","renewable","pv","solar","wind"],"w":["topic:renewable-energy"]}
+{"id":"cap.energy.model","n":"能源与综合评估模型","p":"能源系统规划、排放情景和综合评估","up":"cap.energy","d":["C","B"],"k":["能源模型","综合评估","能源系统","排放","碳","情景","iam","energy system model"]}
+{"id":"cap.industry","n":"工业与制造","p":"工业数据、制造执行、仿真和数字孪生"}
+{"id":"cap.industry.iot","n":"工业物联网与设备数据","p":"设备接入、时序数据库和工业协议","up":"cap.industry","d":["D","A"],"k":["物联网","iot","工业互联网","opc","mqtt","时序数据库","设备接入","传感器","scada"]}
+{"id":"cap.industry.simulation","n":"仿真与数字孪生","p":"物理仿真、过程仿真和三维孪生场景","up":"cap.industry","d":["A","D"],"k":["仿真","数字孪生","孪生","simulation","有限元","cfd","三维","点云","建模引擎"]}
+{"id":"cap.industry.mfg","n":"制造执行与工业软件","p":"生产计划、质量、ERP 和工艺管理","up":"cap.industry","d":["D"],"k":["制造","mes","erp","生产计划","工业软件","质量管理","cad","plm","工艺"]}
+{"id":"cap.industry.services","n":"服务业数据与运营","p":"零售、旅游、餐饮、电商等服务业数据","up":"cap.industry","d":["D"],"k":["服务业","零售","旅游","电商","餐饮","酒店","消费","点评"]}
+{"id":"cap.society","n":"社会与治理","p":"人口、政策法规、地缘事件、合规和文化"}
+{"id":"cap.society.population","n":"人口与社会统计","p":"人口规模、结构、迁移和社会调查","up":"cap.society","d":["F"],"k":["人口","普查","迁移","生育","老龄","人口统计","worldpop","社会调查","demograph"]}
+{"id":"cap.society.policy","n":"政策与法律文本","p":"法律法规、政策文件和司法判例的检索与比对","up":"cap.society","d":["F"],"k":["法律","法规","政策","立法","判例","条约","司法","legal","legislation","法典"],"w":["topic:legal-tech"]}
+{"id":"cap.society.compliance","n":"合规与制裁筛查","p":"制裁名单、出口管制、反洗钱和实体筛查","up":"cap.society","d":["F","E"],"k":["合规","制裁","出口管制","反洗钱","名单筛查","sanction","ofac","kyc","aml"]}
+{"id":"cap.society.events","n":"地缘政治与冲突事件","p":"冲突、抗议、选举和外交事件的监测","up":"cap.society","d":["F"],"k":["地缘","冲突","军事","外交","政治","选举","抗议","gdelt","acled","战争","国防","联合国","情报"]}
+{"id":"cap.society.culture","n":"文化与历史资料","p":"文化遗产、历史档案和语言资源","up":"cap.society","d":["F"],"k":["文化","历史","遗产","档案","博物馆","语言","古籍","宗教","历史数据"]}

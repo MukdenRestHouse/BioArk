@@ -7,9 +7,12 @@ import unittest
 from collections import deque
 from email.message import Message
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import web_gateway
+
+_ENGINE_ENV = patch.dict("os.environ", {"GLOBALBRAIN_TASK_ENGINE": "0"})
 
 
 _TRACE_TEMP_DIR = None
@@ -25,9 +28,13 @@ def setUpModule():
         Path(_TRACE_TEMP_DIR.name) / "execution.db",
     )
     _TRACE_DB_PATCH.start()
+    # This module covers the master-agent path. The generic tool-planning loop
+    # that runs before it has its own tests in test_task_engine.py.
+    _ENGINE_ENV.start()
 
 
 def tearDownModule():
+    _ENGINE_ENV.stop()
     _TRACE_DB_PATCH.stop()
     _TRACE_TEMP_DIR.cleanup()
 
@@ -363,7 +370,7 @@ class WorldBankIndicatorDashboardTests(unittest.IsolatedAsyncioTestCase):
             {
                 "country": "all",
                 "indicator": "SP.DYN.LE00.IN",
-                "date_range": "2020:2024",
+                "date_range": f"{time.gmtime().tm_year - 6}:{time.gmtime().tm_year}",
             },
         )
         self.assertEqual(payload["record_count"], 1)
@@ -392,7 +399,52 @@ class WorldBankIndicatorDashboardTests(unittest.IsolatedAsyncioTestCase):
 
 
 class OllamaToolCallingTests(unittest.IsolatedAsyncioTestCase):
-    async def test_learned_agent_tool_allowlist_filters_discovery_and_dispatch(self):
+    async def test_mcp_tool_catalog_is_cached_for_unchanged_server_configuration(self):
+        class FakeStdioContext:
+            async def __aenter__(self):
+                return object(), object()
+
+            async def __aexit__(self, *_args):
+                return False
+
+        class FakeSession:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_args):
+                return False
+
+            async def initialize(self):
+                return None
+
+            async def list_tools(self):
+                return SimpleNamespace(
+                    tools=[
+                        SimpleNamespace(
+                            name="search_records",
+                            description="Search records",
+                            inputSchema={"type": "object", "properties": {}},
+                        )
+                    ]
+                )
+
+        server = {
+            "id": "mcp-tool-cache-test",
+            "command": "python",
+            "args": ["-m", "example"],
+            "cwd": ".",
+        }
+        with (
+            patch("mcp.ClientSession", return_value=FakeSession()),
+            patch("mcp.client.stdio.stdio_client", return_value=FakeStdioContext()) as launch,
+        ):
+            first = await web_gateway.mcp_list_tools(server)
+            second = await web_gateway.mcp_list_tools(server)
+
+        self.assertEqual(first, second)
+        launch.assert_called_once()
+
+    async def test_allowed_domains_filter_tool_discovery(self):
         requests = []
         discovered = []
 
@@ -455,15 +507,84 @@ class OllamaToolCallingTests(unittest.IsolatedAsyncioTestCase):
         ):
             result = await web_gateway.ollama_chat(
                 [{"role": "user", "content": "检索相关论文"}],
-                allowed_tools={("research-drug-discovery", "search_literature")},
+                allowed_domains={"research-drug-discovery"},
             )
 
         self.assertEqual(result["answer"], "已完成受限检索。")
         self.assertEqual(discovered, ["research-drug-discovery"])
         self.assertEqual(
             [tool["function"]["name"] for tool in requests[0]["tools"]],
-            ["mcp_research_drug_discovery__search_literature"],
+            [
+                "mcp_research_drug_discovery__search_literature",
+                "mcp_research_drug_discovery__search_crossref",
+            ],
         )
+
+    async def test_specialist_tool_pool_is_capped_at_fifteen(self):
+        requests = []
+
+        class FakeResponse:
+            is_error = False
+
+            def json(self):
+                return {
+                    "message": {"role": "assistant", "content": "回答完成。"},
+                    "model": "qwen3.5:9b",
+                }
+
+        class FakeClient:
+            def __init__(self, **_kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_args):
+                return False
+
+            async def post(self, _url, **kwargs):
+                requests.append(kwargs["json"])
+                return FakeResponse()
+
+        async def ollama_ready():
+            return {
+                "available": True,
+                "model_available": True,
+                "model": "qwen3.5:9b",
+                "base_url": "http://127.0.0.1:11434",
+            }
+
+        server = {"id": "many-tools", "name": "Many tools", "enabled": True}
+
+        async def list_tools(_server):
+            return [
+                {
+                    "name": f"tool_{index}",
+                    "description": "tool",
+                    "inputSchema": {"type": "object", "properties": {}},
+                }
+                for index in range(20)
+            ]
+
+        with (
+            patch.object(web_gateway, "ollama_status", side_effect=ollama_ready),
+            patch.object(web_gateway, "load_servers", return_value={"many-tools": server}),
+            patch.object(web_gateway, "mcp_list_tools", side_effect=list_tools),
+            patch("httpx.AsyncClient", FakeClient),
+        ):
+            result = await web_gateway.ollama_chat(
+                [{"role": "user", "content": "answer"}],
+                agent_id="research-evidence",
+                allowed_domains=("many-tools",),
+            )
+
+        self.assertEqual(result["answer"], "回答完成。")
+        exposed_names = [
+            item["function"]["name"] for item in requests[0]["tools"]
+        ]
+        self.assertEqual(len(exposed_names), web_gateway.MAX_AGENT_TOOLS)
+        self.assertIn("mcp_many_tools__tool_0", exposed_names)
+        self.assertNotIn("mcp_many_tools__tool_19", exposed_names)
 
     async def test_discovers_tools_from_every_enabled_server_in_shared_pool(self):
         requests = []
@@ -677,7 +798,7 @@ class OllamaToolCallingTests(unittest.IsolatedAsyncioTestCase):
                         {
                             "function": {
                                 "name": function_name,
-                                "arguments": {"keyword": "genomics", "limit": 3},
+                                "arguments": json.dumps({"keyword": "genomics", "limit": 3}),
                             }
                         }
                     ],
@@ -790,6 +911,20 @@ class OllamaToolCallingTests(unittest.IsolatedAsyncioTestCase):
                 }
             ],
         )
+
+    def test_tool_call_normalizer_accepts_legacy_and_serialized_arguments(self):
+        calls = web_gateway._normalize_tool_calls(
+            {
+                "function_call": {
+                    "name": "mcp_example__tool",
+                    "arguments": '{"keyword":"genomics"}',
+                }
+            }
+        )
+        self.assertEqual(len(calls), 1)
+        name, arguments = web_gateway._tool_call_parts(calls[0])
+        self.assertEqual(name, "mcp_example__tool")
+        self.assertEqual(arguments, {"keyword": "genomics"})
 
     async def test_qwen_json_text_tool_call_is_dispatched_through_allowlist(self):
         domain_id = "biomedical-knowledge"
@@ -951,6 +1086,45 @@ class MasterRoutingPromptTests(unittest.TestCase):
         self.assertIn("优先由总控直接回答", source)
         self.assertIn("只有确实需要实时数据", source)
 
+    def test_stock_forecast_is_detected_but_unrelated_prediction_is_not(self):
+        self.assertTrue(
+            web_gateway._is_stock_forecast_request(
+                [{"role": "user", "content": "强生公司未来三个月的股价走势如何？"}]
+            )
+        )
+        self.assertTrue(
+            web_gateway._is_stock_forecast_request(
+                [
+                    {"role": "user", "content": "AAPL stock outlook for next quarter"},
+                ]
+            )
+        )
+        self.assertFalse(
+            web_gateway._is_stock_forecast_request(
+                [{"role": "user", "content": "预测这个药物的临床疗效"}]
+            )
+        )
+        self.assertFalse(
+            web_gateway._is_stock_forecast_request(
+                [{"role": "user", "content": "今天上证指数收在多少点？涨跌幅多少？"}]
+            )
+        )
+        for question in ("帮我估计一下贵州茅台的股价", "腾讯股票明年能到多少", "AAPL 股价会跌吗"):
+            self.assertTrue(
+                web_gateway._is_stock_forecast_request([{"role": "user", "content": question}]),
+                question,
+            )
+        for question in ("估计这个临床试验的入组人数", "茅台是哪一年上市的股票？"):
+            self.assertFalse(
+                web_gateway._is_stock_forecast_request([{"role": "user", "content": question}]),
+                question,
+            )
+
+    def test_stock_forecast_policy_requires_workflow_evidence(self):
+        self.assertIn("【个股/指数未来走势】", self.prompt)
+        self.assertIn("forecast_stock", self.prompt)
+        self.assertIn("不得凭模型知识给出价格、方向、目标价或概率", self.prompt)
+
 
 class BioArkPromptFrameworkTests(unittest.IsolatedAsyncioTestCase):
     """Lock in the shared BioArk foundation injected into every model prompt."""
@@ -982,7 +1156,7 @@ class BioArkPromptFrameworkTests(unittest.IsolatedAsyncioTestCase):
             "未尝试工具前不声称无法获取",
             "临床前与临床证据",
             "研发管线与商业化",
-            "给出情景、区间和关键假设",
+            "必须先运行量化预测工具",
             "不为完整而编造",
         ):
             with self.subTest(phrase=phrase):
@@ -1831,7 +2005,7 @@ class AgentOrchestrationTests(unittest.IsolatedAsyncioTestCase):
                         {
                             "function": {
                                 "name": "finance_quote",
-                                "arguments": {"symbol": "sh000001"},
+                                "arguments": json.dumps({"symbol": "sh000001"}),
                             }
                         }
                     ],

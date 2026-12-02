@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import json
+import sqlite3
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -26,6 +27,7 @@ ENTITY_TYPES = {
     "Repository",
     "Domain",
     "Capability",
+    "Industry",
     "Dependency",
     "License",
     "Evidence",
@@ -46,6 +48,8 @@ RELATIONS = {
     "REPLACES",
     "ALTERNATIVE_TO",
     "EVALUATED_BY",
+    "PART_OF",
+    "SERVES",
 }
 VALIDATION_STATUSES = {
     "verified_callable",
@@ -117,6 +121,41 @@ CREATE INDEX IF NOT EXISTS idx_open_resource_status
     ON open_resource_registry(validation_status, updated_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_open_resource_official_url
     ON open_resource_registry(official_url) WHERE official_url != '';
+CREATE TABLE IF NOT EXISTS resource_catalog_sources (
+    resource_id TEXT PRIMARY KEY,
+    entity_id TEXT NOT NULL REFERENCES resource_ontology_entities(entity_id),
+    source_url TEXT NOT NULL DEFAULT '',
+    domains_json TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT NOT NULL
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS resource_ontology_fts USING fts5(
+    name,
+    purpose,
+    content='resource_ontology_entities',
+    content_rowid='rowid',
+    tokenize='unicode61'
+);
+CREATE TRIGGER IF NOT EXISTS resource_ontology_fts_insert
+AFTER INSERT ON resource_ontology_entities BEGIN
+    INSERT INTO resource_ontology_fts(rowid, name, purpose)
+    VALUES (new.rowid, new.name, new.purpose);
+END;
+CREATE TRIGGER IF NOT EXISTS resource_ontology_fts_delete
+AFTER DELETE ON resource_ontology_entities BEGIN
+    INSERT INTO resource_ontology_fts(resource_ontology_fts, rowid, name, purpose)
+    VALUES ('delete', old.rowid, old.name, old.purpose);
+END;
+CREATE TRIGGER IF NOT EXISTS resource_ontology_fts_update
+AFTER UPDATE OF name, purpose ON resource_ontology_entities BEGIN
+    INSERT INTO resource_ontology_fts(resource_ontology_fts, rowid, name, purpose)
+    VALUES ('delete', old.rowid, old.name, old.purpose);
+    INSERT INTO resource_ontology_fts(rowid, name, purpose)
+    VALUES (new.rowid, new.name, new.purpose);
+END;
+CREATE TABLE IF NOT EXISTS ontology_schema_migrations (
+    version INTEGER PRIMARY KEY,
+    applied_at TEXT NOT NULL
+);
 """
 
 
@@ -127,6 +166,14 @@ def _now() -> str:
 def initialize() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA_SQL)
+        if not conn.execute(
+            "SELECT 1 FROM ontology_schema_migrations WHERE version = 1"
+        ).fetchone():
+            conn.execute("INSERT INTO resource_ontology_fts(resource_ontology_fts) VALUES ('rebuild')")
+            conn.execute(
+                "INSERT INTO ontology_schema_migrations(version, applied_at) VALUES (1, ?)",
+                (_now(),),
+            )
         columns = {
             row["name"] for row in conn.execute("PRAGMA table_info(open_resource_registry)").fetchall()
         }
@@ -137,7 +184,7 @@ def initialize() -> None:
 
 
 def sync_existing_resource_catalog() -> int:
-    """Expose legacy catalogue names and purposes without implying their tools are callable."""
+    """Idempotently migrate legacy catalogue rows without implying callability."""
     initialize()
     inserted = 0
     with connect() as conn:
@@ -146,16 +193,31 @@ def sync_existing_resource_catalog() -> int:
         }
         if not {"resource_id", "resource_name"}.issubset(columns):
             return 0
+        source_fields = (
+            "function_description",
+            "asset_category",
+            "domain_name",
+            "source_url",
+        )
         optional = {
             name: f"COALESCE({name}, '')" if name in columns else "''"
-            for name in ("function_description", "asset_category", "domain_name")
+            for name in source_fields
         }
         rows = conn.execute(
             f"""SELECT resource_id, resource_name, {optional['function_description']} AS purpose,
                        {optional['asset_category']} AS asset_category,
-                       {optional['domain_name']} AS domain_name
+                       {optional['domain_name']} AS domain_name,
+                       {optional['source_url']} AS source_url
                 FROM resources"""
         ).fetchall()
+        url_counts: dict[str, int] = {}
+        normalized_urls: dict[str, str] = {}
+        for row in rows:
+            normalized = _normalize_catalog_url(row["source_url"])
+            if normalized:
+                url_counts[normalized] = url_counts.get(normalized, 0) + 1
+                normalized_urls[str(row["resource_id"])] = normalized
+        now = _now()
         for row in rows:
             name = str(row["resource_name"] or "").strip()
             if not name:
@@ -166,8 +228,80 @@ def sync_existing_resource_catalog() -> int:
             if domain:
                 domain_id = _upsert_entity(conn, "Domain", domain, "")
                 _link(conn, entity_id, "BELONGS_TO", domain_id)
+            source_url = normalized_urls.get(str(row["resource_id"]), "")
+            official_url = source_url if url_counts.get(source_url) == 1 else ""
+            provider = (urlsplit(source_url).hostname or "").casefold() if source_url else "unknown"
+            conn.execute(
+                """INSERT INTO resource_catalog_sources
+                   (resource_id, entity_id, source_url, domains_json, updated_at)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(resource_id) DO UPDATE SET
+                       entity_id = excluded.entity_id,
+                       source_url = excluded.source_url,
+                       domains_json = excluded.domains_json,
+                       updated_at = excluded.updated_at""",
+                (
+                    str(row["resource_id"]),
+                    entity_id,
+                    source_url,
+                    json.dumps([domain] if domain else [], ensure_ascii=False),
+                    now,
+                ),
+            )
+            try:
+                conn.execute(
+                    """INSERT OR IGNORE INTO open_resource_registry
+                       (resource_id, provider, official_url, domains_json, capabilities_json,
+                        access_method, authentication, pricing_model, free_tier, license,
+                        maintenance_status, security_risk, confidence, validation_status,
+                        created_at, updated_at)
+                       VALUES (?, ?, ?, ?, '[]', ?, 'unknown', 'unknown', 'unknown', 'unknown',
+                               'unknown', 'unknown', 0, 'candidate_unverified', ?, ?)""",
+                    (
+                        entity_id,
+                        provider or "unknown",
+                        official_url,
+                        json.dumps([domain] if domain else [], ensure_ascii=False),
+                        "",
+                        now,
+                        now,
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                if "UNIQUE constraint failed: open_resource_registry.official_url" not in str(exc):
+                    raise
+                conn.execute(
+                    """INSERT OR IGNORE INTO open_resource_registry
+                       (resource_id, provider, official_url, domains_json, capabilities_json,
+                        access_method, authentication, pricing_model, free_tier, license,
+                        maintenance_status, security_risk, confidence, validation_status,
+                        created_at, updated_at)
+                       VALUES (?, ?, '', ?, '[]', '', 'unknown', 'unknown', 'unknown', 'unknown',
+                               'unknown', 'unknown', 0, 'candidate_unverified', ?, ?)""",
+                    (
+                        entity_id,
+                        provider or "unknown",
+                        json.dumps([domain] if domain else [], ensure_ascii=False),
+                        now,
+                        now,
+                    ),
+                )
             inserted += 1
     return inserted
+
+
+def _normalize_catalog_url(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    candidate = value.strip()
+    if candidate in {"—", "-", "–", "N/A", "n/a"}:
+        return ""
+    if "://" not in candidate:
+        candidate = "https://" + candidate
+    try:
+        return _public_https_url(candidate, "catalog source_url")
+    except ValueError:
+        return ""
 
 
 def _public_https_url(value: Any, label: str) -> str:
@@ -283,7 +417,9 @@ def register_resource(payload: dict[str, Any]) -> dict[str, Any]:
     entity_type = _string(payload.get("resource_type"), "resource_type", 40)
     if not name or not purpose:
         raise ValueError("resource_name and purpose are required")
-    if entity_type not in ENTITY_TYPES - {"Domain", "Capability", "Dependency", "License", "Evidence", "Provider"}:
+    if entity_type not in ENTITY_TYPES - {
+        "Domain", "Capability", "Industry", "Dependency", "License", "Evidence", "Provider"
+    }:
         raise ValueError(f"Unsupported resource_type: {entity_type}")
 
     official_url = _public_https_url(payload.get("official_url"), "official_url")
@@ -464,23 +600,38 @@ def search_ontology(keyword: str = "", limit: int = 30) -> dict[str, Any]:
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
         raise ValueError("limit must be an integer between 1 and 100")
     sync_existing_resource_catalog()
-    sql = """SELECT e.entity_id, e.entity_id AS resource_id, e.entity_type, e.name, e.purpose,
-                    r.provider, r.official_url, r.github_url, r.domains_json, r.capabilities_json,
-                    r.access_method, r.authentication, r.pricing_model, r.free_tier,
-                    r.license, r.mcp_available, r.mcp_required, r.maintenance_status,
-                    r.last_verified_at, r.verification_evidence_json, r.security_risk,
-                    r.confidence, COALESCE(r.validation_status, 'candidate_unverified') AS validation_status
-             FROM resource_ontology_entities e
-             LEFT JOIN open_resource_registry r ON r.resource_id = e.entity_id"""
-    params: list[Any] = []
+    select_sql = """SELECT e.entity_id, e.entity_id AS resource_id, e.entity_type, e.name, e.purpose,
+                           r.provider, r.official_url, r.github_url, r.domains_json, r.capabilities_json,
+                           r.access_method, r.authentication, r.pricing_model, r.free_tier,
+                           r.license, r.mcp_available, r.mcp_required, r.maintenance_status,
+                           r.last_verified_at, r.verification_evidence_json, r.security_risk,
+                           r.confidence, COALESCE(r.validation_status, 'candidate_unverified') AS validation_status
+                    FROM resource_ontology_entities e
+                    LEFT JOIN open_resource_registry r ON r.resource_id = e.entity_id"""
     if keyword.strip():
-        sql += " WHERE e.name LIKE ? OR e.purpose LIKE ?"
-        pattern = f"%{keyword.strip()}%"
-        params.extend((pattern, pattern))
-    sql += " ORDER BY e.name LIMIT ?"
-    params.append(limit)
+        fts_query = '"' + keyword.strip().replace('"', '""') + '"'
+        sql = (
+            select_sql
+            + """ JOIN resource_ontology_fts fts ON fts.rowid = e.rowid
+                 WHERE resource_ontology_fts MATCH ? ORDER BY e.name LIMIT ?"""
+        )
+        params = [fts_query, limit]
+    else:
+        sql = select_sql + " ORDER BY e.name LIMIT ?"
+        params = [limit]
     with connect() as conn:
         rows = [dict(row) for row in conn.execute(sql, params).fetchall()]
+        if keyword.strip() and not rows:
+            pattern = f"%{keyword.strip()}%"
+            rows = [
+                dict(row)
+                for row in conn.execute(
+                    select_sql
+                    + """ WHERE e.name LIKE ? OR e.purpose LIKE ?
+                         ORDER BY e.name LIMIT ?""",
+                    (pattern, pattern, limit),
+                ).fetchall()
+            ]
         entity_ids = [row["entity_id"] for row in rows]
         if entity_ids:
             placeholders = ",".join("?" for _ in entity_ids)

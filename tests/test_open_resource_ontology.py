@@ -66,6 +66,71 @@ class OpenResourceOntologyTests(unittest.TestCase):
                 if edge["subject_id"] == resource["entity_id"]
             )
         )
+        with db.connect() as conn:
+            registry = conn.execute(
+                "SELECT official_url, validation_status, pricing_model FROM open_resource_registry"
+            ).fetchone()
+        self.assertEqual(registry["official_url"], "")
+        self.assertEqual(registry["validation_status"], "candidate_unverified")
+        self.assertEqual(registry["pricing_model"], "unknown")
+
+    def test_existing_catalog_sync_normalizes_unique_urls_and_keeps_shared_urls_unclaimed(self):
+        with db.connect() as conn:
+            conn.executemany(
+                "INSERT INTO resources VALUES (?, ?, ?, ?, ?)",
+                [
+                    ("BIO-2", "Unique Tool", "Does a unique task", "API", "生命科学层"),
+                    ("BIO-3", "Shared Tool A", "First tool", "API", "生命科学层"),
+                    ("BIO-4", "Shared Tool B", "Second tool", "API", "社会与治理层"),
+                    ("BIO-5", "No Source", "No source URL", "API", "通用技术底座"),
+                    ("BIO-6", "Shared Tool A", "Duplicate catalogue row", "API", "社会与治理层"),
+                ],
+            )
+            conn.execute("ALTER TABLE resources ADD COLUMN source_url TEXT")
+            conn.execute(
+                "UPDATE resources SET source_url = CASE resource_id "
+                "WHEN 'BIO-2' THEN 'api.unique.example/v1' "
+                "WHEN 'BIO-3' THEN 'shared.example' "
+                "WHEN 'BIO-4' THEN 'shared.example' "
+                "WHEN 'BIO-6' THEN 'alternate.example' "
+                "WHEN 'BIO-5' THEN '—' ELSE '' END"
+            )
+        self.assertEqual(ontology.sync_existing_resource_catalog(), 6)
+        with db.connect() as conn:
+            urls = {
+                row["name"]: row["official_url"]
+                for row in conn.execute(
+                    """SELECT e.name, r.official_url FROM open_resource_registry r
+                       JOIN resource_ontology_entities e ON e.entity_id = r.resource_id
+                       WHERE e.entity_type = 'Resource'"""
+                )
+            }
+            source_rows, source_entities = conn.execute(
+                "SELECT COUNT(*), COUNT(DISTINCT entity_id) FROM resource_catalog_sources"
+            ).fetchone()
+            duplicate_mapping = conn.execute(
+                "SELECT source_url FROM resource_catalog_sources WHERE resource_id = 'BIO-6'"
+            ).fetchone()["source_url"]
+        self.assertEqual(urls["Unique Tool"], "https://api.unique.example/v1")
+        self.assertEqual(urls["Shared Tool A"], "")
+        self.assertEqual(urls["Shared Tool B"], "")
+        self.assertEqual(urls["No Source"], "")
+        self.assertEqual((source_rows, source_entities), (6, 5))
+        self.assertEqual(duplicate_mapping, "https://alternate.example")
+        self.assertEqual(ontology.search_ontology("unique task")["resources"][0]["name"], "Unique Tool")
+
+    def test_ontology_search_uses_fts_and_preserves_substring_fallback(self):
+        ontology.register_resource(
+            {
+                "resource_name": "Proteomics Catalog",
+                "purpose": "Searches protein records and sequence annotations.",
+                "resource_type": "API",
+                "official_url": "https://proteomics.example.org",
+            }
+        )
+        self.assertEqual(ontology.search_ontology("sequence annotations")["count"], 1)
+        matches = ontology.search_ontology("tein records")["resources"]
+        self.assertIn("Proteomics Catalog", [item["name"] for item in matches])
 
     def test_registry_keeps_compact_ontology_separate_from_detailed_metadata(self):
         result = ontology.register_resource(

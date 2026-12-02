@@ -158,6 +158,30 @@ class ExecutionTraceTests(unittest.TestCase):
         self.assertEqual(event["error_summary"], "MCP 服务报告了工具错误。")
         self.assertEqual(event["evidence_ids"], [])
 
+    def test_model_calls_record_prompt_hash_and_token_counts_without_prompt_text(self):
+        private_prompt = "Do not persist this private prompt or api_key=not-a-secret"
+        with execution_trace.execution_task("task-model-trace") as task_id:
+            execution_trace.record_model_call(
+                "qwen3.5:9b",
+                {"messages": [{"role": "user", "content": private_prompt}], "tools": []},
+                duration_ms=42,
+                token_usage={"prompt_eval_count": 12, "eval_count": 7},
+            )
+
+        execution = execution_trace.get_task_execution(task_id)
+        self.assertEqual(execution["counts"], {"total": 1, "success": 1, "failed": 0})
+        event = execution["events"][0]
+        self.assertEqual(event["event_type"], "model_call")
+        self.assertEqual(event["model_id"], "qwen3.5:9b")
+        self.assertEqual(event["duration_ms"], 42)
+        self.assertEqual(event["parameters"]["prompt_tokens"], 12)
+        self.assertEqual(event["parameters"]["completion_tokens"], 7)
+        self.assertEqual(len(event["parameters"]["prompt_sha256"]), 64)
+        self.assertNotIn(private_prompt, json.dumps(event))
+        admin_event = execution_trace.get_admin_execution_events(task_id)[0]
+        self.assertEqual(admin_event["server_id"], "ollama-local")
+        self.assertNotIn(private_prompt, json.dumps(admin_event))
+
     def test_gateway_mcp_call_records_server_version_and_hides_internal_metadata(self):
         server = {"id": "test-mcp", "name": "Test MCP", "enabled": True}
         result = {

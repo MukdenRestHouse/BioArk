@@ -1,0 +1,20 @@
+{
+  "interval_hours": 24,
+  "signals_per_run": 30,
+  "stale_after_months": 24,
+  "github_rate_reserve": 5,
+  "discovery_queries_per_run": 6,
+  "results_per_query": 10,
+  "min_stars": 200,
+  "max_new_per_query": 3,
+  "max_new_resources_per_run": 15,
+  "max_discovered_resources_total": 5000,
+  "max_purpose_chars": 300,
+  "max_db_mb": 1024,
+  "min_free_disk_gb": 40,
+  "cockpit_checks_per_run": 8,
+  "cockpit_new_per_run": 2,
+  "cockpit_max_per_layer": 10,
+  "cockpit_min_countries": 150,
+  "cockpit_max_age_years": 6
+}

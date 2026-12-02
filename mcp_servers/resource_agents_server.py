@@ -25,6 +25,63 @@ def search_resource_ontology(keyword: str = "", limit: int = 30) -> str:
 
 
 @mcp.tool()
+def find_resources_for_task(task: str, limit: int = 12) -> str:
+    """Map a task description to controlled capabilities and list catalogue resources and built-in tools for each.
+
+    Built-in tools with validation_status=verified_callable can be called now; other
+    entries are catalogue candidates only. An empty result is a capability gap.
+    """
+    from resource_registry import ontology_base
+
+    return json.dumps(ontology_base.find_resources_for_task(task, limit), ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+def list_ontology_capabilities() -> str:
+    """List the controlled capability vocabulary with the number of resources per capability."""
+    from resource_registry import ontology_base
+
+    return json.dumps(ontology_base.list_capabilities(), ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+def resources_for_capability(capability: str, limit: int = 20) -> str:
+    """List resources for a capability id (for example cap.bio.docking) or exact capability name."""
+    from resource_registry import ontology_base
+
+    return json.dumps(
+        ontology_base.resources_for_capability(capability, limit), ensure_ascii=False, indent=2
+    )
+
+
+@mcp.tool()
+def resources_for_industry(industry: str, limit: int = 20) -> str:
+    """List resources serving an industry by GB/T 4754 code (27, C, 276) or name, including sub-industries."""
+    from resource_registry import ontology_base
+
+    return json.dumps(
+        ontology_base.resources_for_industry(industry, limit), ensure_ascii=False, indent=2
+    )
+
+
+@mcp.tool()
+def ontology_update_status() -> str:
+    """Report ontology size, the last and next scheduled update, storage use against limits and recent discoveries."""
+    from resource_registry import ontology_base, ontology_updater
+
+    return json.dumps(
+        {
+            "overview": ontology_base.overview(),
+            "update": ontology_updater.status(),
+            "recent_discoveries": ontology_updater.recent_discoveries(10),
+        },
+        ensure_ascii=False,
+        indent=2,
+        default=str,
+    )
+
+
+@mcp.tool()
 def find_duplicate_resource(resource_name: str, official_url: str = "") -> str:
     """Check the ontology by canonical name or official URL before adding a resource."""
     match = ontology.find_duplicate(resource_name, official_url)
