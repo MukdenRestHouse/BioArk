@@ -1,0 +1,49 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, fontFamily: 'Source Han Sans SC, Arial' }}>
+  <Box style={{ position: 'relative', width: 1280, height: 720 }}>
+    <Box style={{ position: 'absolute', left: 0, top: 0, width: 14, height: 720, background: '#1E4FA8' }} />
+    <Box style={{ position: 'absolute', left: 90, top: 62 }}>
+      <Text style={{ fontSize: 44, color: '#1A2230', fontWeight: 'bold' }}>结论、局限与下一步</Text>
+      <Text style={{ fontSize: 16, color: '#8B97A8', letterSpacing: 3, marginTop: 4 }}>CONCLUSION & NEXT STEPS</Text>
+      <Box style={{ width: 1100, height: 1, background: '#D6DCE5', marginTop: 16 }} />
+    </Box>
+    <Box style={{ position: 'absolute', left: 90, top: 186, width: 600, flexDirection: 'column', gap: 20 }}>
+      <Text style={{ fontSize: 24, color: '#1E4FA8', fontWeight: 'bold' }}>三条结论</Text>
+      <Box style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
+        <Text style={{ fontSize: 30, color: '#3D7BD9', fontWeight: 'bold' }}>01</Text>
+        <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.6, flex: 1 }}>能力闭环成立：任务 → 能力 → 资源 → 缺口 → 补齐 → 证据，各环节都有确定性代码与测试覆盖。</Text>
+      </Box>
+      <Box style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
+        <Text style={{ fontSize: 30, color: '#3D7BD9', fontWeight: 'bold' }}>02</Text>
+        <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.6, flex: 1 }}>证据驱动落地：可调用状态、因果等级、预测区间都由实际结果与规则计算，模型不自行给分。</Text>
+      </Box>
+      <Box style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
+        <Text style={{ fontSize: 30, color: '#3D7BD9', fontWeight: 'bold' }}>03</Text>
+        <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.6, flex: 1 }}>工程可用：248 个单测通过，启动自愈与流式输出减少了日常使用中的阻塞点。</Text>
+      </Box>
+    </Box>
+    <Box style={{ position: 'absolute', left: 726, top: 186, width: 464, flexDirection: 'column', gap: 18 }}>
+      <Box>
+        <Text style={{ fontSize: 24, color: '#D9534F', fontWeight: 'bold', marginBottom: 12 }}>研究局限</Text>
+        <Box style={{ background: '#FFF5F5', border: '1px solid #F0C4C4', padding: 14, marginBottom: 10 }}>
+          <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.55 }}>自进化只登记候选资源，不自动执行新代码、不自动上线工具。</Text>
+        </Box>
+        <Box style={{ background: '#FFF5F5', border: '1px solid #F0C4C4', padding: 14 }}>
+          <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.55 }}>预测模型不覆盖突发事件的冲击，尾部风险被低估，仅作区间参考。</Text>
+        </Box>
+      </Box>
+      <Box>
+        <Text style={{ fontSize: 24, color: '#1E4FA8', fontWeight: 'bold', marginBottom: 12 }}>下一步</Text>
+        <Box style={{ background: '#F7F9FC', border: '1px solid #D6DCE5', padding: 14, marginBottom: 10 }}>
+          <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.55 }}>实现独立执行沙箱，使已验证候选能在隔离环境中受控运行。</Text>
+        </Box>
+        <Box style={{ background: '#F7F9FC', border: '1px solid #D6DCE5', padding: 14 }}>
+          <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.55 }}>引入多源证据一致性检验，降低单一数据源偏差对结论的影响。</Text>
+        </Box>
+      </Box>
+    </Box>
+    <Box style={{ position: 'absolute', left: 90, bottom: 56, width: 1100, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Text style={{ fontSize: 16, color: '#8B97A8' }}>BioArk 资源智能体系统 · 2026 年 12 月 2 日 · 恳请批评指正</Text>
+      <Text style={{ fontSize: 16, color: '#8B97A8' }}>15 / 15</Text>
+    </Box>
+  </Box>
+</Slide>

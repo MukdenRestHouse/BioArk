@@ -1,0 +1,57 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, fontFamily: 'Source Han Sans SC, Arial' }}>
+  <Box style={{ position: 'relative', width: 1280, height: 720 }}>
+    <Box style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 72, background: '#1E4FA8', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 60, paddingRight: 60 }}>
+      <Text style={{ fontSize: 34, color: '#FFFFFF', fontWeight: 'bold' }}>任务引擎：把模型约束在三件事上</Text>
+      <Text style={{ fontSize: 16, color: '#C7D8F0' }}>02 · SYSTEM</Text>
+    </Box>
+    <Box style={{ position: 'absolute', left: 60, top: 72, width: 1160, height: 1, background: '#D6DCE5' }} />
+    <Box style={{ position: 'absolute', left: 60, top: 92, width: 1160, background: '#E8EFF8', borderLeft: '3px solid #1E4FA8', padding: 12, paddingLeft: 18 }}>
+      <Text style={{ fontSize: 19, color: '#1A2230' }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>设计：</span>领域无关状态机 plan → resolve → call → verify → synthesise；模型只做 plan / select / synthesise，其余交给确定性代码。</Text>
+    </Box>
+    <Box style={{ position: 'absolute', left: 60, top: 158, width: 1160, height: 200 }}>
+      <svg width={1160} height={200} viewBox='0 0 1160 200'>
+        <rect x='10' y='30' width='200' height='90' rx='4' fill='#E8EFF8' stroke='#1E4FA8' />
+        <text x='110' y='66' textAnchor='middle' fontSize='21' fontWeight='bold' fill='#1E4FA8'>plan</text>
+        <text x='110' y='94' textAnchor='middle' fontSize='14' fill='#4A5568'>模型选受控能力</text>
+        <path d='M210 75 L248 75' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <path d='M244 71 L251 75 L244 79' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <rect x='252' y='30' width='200' height='90' rx='4' fill='#F7F9FC' stroke='#D6DCE5' />
+        <text x='352' y='66' textAnchor='middle' fontSize='21' fontWeight='bold' fill='#1A2230'>resolve</text>
+        <text x='352' y='94' textAnchor='middle' fontSize='14' fill='#4A5568'>找绑定 / 补缺口</text>
+        <path d='M452 75 L490 75' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <path d='M486 71 L493 75 L486 79' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <rect x='494' y='30' width='200' height='90' rx='4' fill='#F7F9FC' stroke='#D6DCE5' />
+        <text x='594' y='66' textAnchor='middle' fontSize='21' fontWeight='bold' fill='#1A2230'>call</text>
+        <text x='594' y='94' textAnchor='middle' fontSize='14' fill='#4A5568'>执行 MCP / HTTP</text>
+        <path d='M694 75 L732 75' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <path d='M728 71 L735 75 L728 79' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <rect x='736' y='30' width='200' height='90' rx='4' fill='#FFF5F5' stroke='#D9534F' />
+        <text x='836' y='66' textAnchor='middle' fontSize='21' fontWeight='bold' fill='#D9534F'>verify</text>
+        <text x='836' y='94' textAnchor='middle' fontSize='14' fill='#4A5568'>空结果 / 数字核验</text>
+        <path d='M936 75 L974 75' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <path d='M970 71 L977 75 L970 79' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <rect x='978' y='30' width='172' height='90' rx='4' fill='#E8EFF8' stroke='#1E4FA8' />
+        <text x='1064' y='66' textAnchor='middle' fontSize='21' fontWeight='bold' fill='#1E4FA8'>synthesise</text>
+        <text x='1064' y='94' textAnchor='middle' fontSize='14' fill='#4A5568'>模型写解读 + 来源</text>
+        <text x='580' y='165' textAnchor='middle' fontSize='16' fill='#8B97A8'>歧义时换候选值重试 · 结果注入继承前序 ID · 失败分类记录</text>
+      </svg>
+    </Box>
+    <Box style={{ position: 'absolute', left: 60, top: 370, width: 1160, flexDirection: 'row', gap: 24 }}>
+      <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', padding: 20 }}>
+        <Text style={{ fontSize: 22, color: '#1E4FA8', fontWeight: 'bold', marginBottom: 12 }}>配额保护</Text>
+        <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.6 }}>最多 4 步 · 每步 3 次尝试 · 每任务最多 1 次缺口接入<br />结果预算 3,800 字符 · 前序结果 1,400 字符</Text>
+      </Box>
+      <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', padding: 20 }}>
+        <Text style={{ fontSize: 22, color: '#1E4FA8', fontWeight: 'bold', marginBottom: 12 }}>验证层</Text>
+        <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.6 }}>空结果标记为失败 · 答案中无证据的数字被拦截<br />自动附来源段落 · 失败有分类而非静默重试</Text>
+      </Box>
+    </Box>
+    <Box style={{ position: 'absolute', left: 60, top: 566, width: 1160, background: '#E8EFF8', padding: 12, paddingLeft: 18, borderLeft: '3px solid #1E4FA8' }}>
+      <Text style={{ fontSize: 18, color: '#1A2230' }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>结论：</span>语言能力用于规划与表达，确定性的选择和校验交给代码——这是控制幻觉与成本的关键分工。</Text>
+    </Box>
+    <Box style={{ position: 'absolute', left: 60, top: 676, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={{ fontSize: 14, color: '#8B97A8' }}>BioArk 资源智能体系统 · 本周进展汇报</Text>
+      <Text style={{ fontSize: 14, color: '#8B97A8' }}>10 / 15</Text>
+    </Box>
+  </Box>
+</Slide>

@@ -1,0 +1,67 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, fontFamily: 'Source Han Sans SC, Arial' }}>
+  <Box style={{ position: 'relative', width: 1280, height: 720 }}>
+    <Box style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 72, background: '#1E4FA8', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 60, paddingRight: 60 }}>
+      <Text style={{ fontSize: 34, color: '#FFFFFF', fontWeight: 'bold' }}>能力本体：从资源目录到语义网络</Text>
+      <Text style={{ fontSize: 16, color: '#C7D8F0' }}>02 · SYSTEM</Text>
+    </Box>
+    <Box style={{ position: 'absolute', left: 60, top: 72, width: 1160, height: 1, background: '#D6DCE5' }} />
+    <Box style={{ position: 'absolute', left: 60, top: 88, width: 1160, background: '#E8EFF8', borderLeft: '3px solid #1E4FA8', padding: 12, paddingLeft: 18 }}>
+      <Text style={{ fontSize: 19, color: '#1A2230' }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>关键设计：</span>资源的"可调用"状态由真实执行证据驱动，不依赖模型自报；未验证的一律登记为候选。</Text>
+    </Box>
+    <Box style={{ position: 'absolute', left: 60, top: 150, width: 500, height: 500 }}>
+      <Box style={{ flexDirection: 'row', gap: 16, marginBottom: 16 }}>
+        <Box style={{ width: 242, background: '#F7F9FC', border: '1px solid #D6DCE5', padding: 16 }}>
+          <Text style={{ fontSize: 44, color: '#1E4FA8', fontWeight: 'bold' }}>17</Text>
+          <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 2 }}>实体类型</Text>
+        </Box>
+        <Box style={{ width: 242, background: '#F7F9FC', border: '1px solid #D6DCE5', padding: 16 }}>
+          <Text style={{ fontSize: 44, color: '#3D7BD9', fontWeight: 'bold' }}>16</Text>
+          <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 2 }}>关系类型</Text>
+        </Box>
+      </Box>
+      <Box style={{ flexDirection: 'row', gap: 16, marginBottom: 20 }}>
+        <Box style={{ width: 242, background: '#F7F9FC', border: '1px solid #D6DCE5', padding: 16 }}>
+          <Text style={{ fontSize: 44, color: '#3D7BD9', fontWeight: 'bold' }}>74</Text>
+          <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 2 }}>受控能力词</Text>
+        </Box>
+        <Box style={{ width: 242, background: '#F7F9FC', border: '1px solid #D6DCE5', padding: 16 }}>
+          <Text style={{ fontSize: 44, color: '#3D7BD9', fontWeight: 'bold' }}>134</Text>
+          <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 2 }}>行业代码条目</Text>
+        </Box>
+      </Box>
+      <Box style={{ borderBottom: '1px solid #E5E7EB', paddingBottom: 12, marginBottom: 12 }}>
+        <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.5 }}>FTS5 全文索引 + LIKE 回退，检索同时返回关联关系边。</Text>
+      </Box>
+      <Box style={{ borderBottom: '1px solid #E5E7EB', paddingBottom: 12 }}>
+        <Text style={{ fontSize: 18, color: '#1A2230', lineHeight: 1.5 }}>5 个种子文件版本受控、可校验、可复现，规则映射零模型调用。</Text>
+      </Box>
+    </Box>
+    <Box style={{ position: 'absolute', left: 600, top: 150, width: 620, height: 500 }}>
+      <svg width={620} height={500} viewBox='0 0 620 500'>
+        <text x='310' y='26' textAnchor='middle' fontSize='16' fill='#8B97A8'>任务 → 能力 → 资源 的确定性映射</text>
+        <rect x='40' y='60' width='540' height='80' rx='4' fill='#F7F9FC' stroke='#D6DCE5' />
+        <text x='310' y='92' textAnchor='middle' fontSize='20' fontWeight='bold' fill='#1A2230'>任务文本</text>
+        <text x='310' y='120' textAnchor='middle' fontSize='15' fill='#8B97A8'>"查一下某药的靶点和股价"</text>
+        <path d='M310 140 L310 175' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <path d='M306 170 L310 177 L314 170' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <rect x='120' y='178' width='380' height='80' rx='4' fill='#E8EFF8' stroke='#1E4FA8' />
+        <text x='310' y='210' textAnchor='middle' fontSize='20' fontWeight='bold' fill='#1E4FA8'>受控能力词表（74）</text>
+        <text x='310' y='238' textAnchor='middle' fontSize='15' fill='#4A5568'>中英双语关键词打分，每资源最多 4 个能力</text>
+        <path d='M310 258 L310 293' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <path d='M306 288 L310 295 L314 288' stroke='#3D7BD9' strokeWidth='2' fill='none' />
+        <rect x='40' y='296' width='250' height='90' rx='4' fill='#F7F9FC' stroke='#D6DCE5' />
+        <text x='165' y='330' textAnchor='middle' fontSize='18' fontWeight='bold' fill='#1A2230'>有资源</text>
+        <text x='165' y='358' textAnchor='middle' fontSize='14' fill='#4A5568'>按绑定执行</text>
+        <rect x='330' y='296' width='250' height='90' rx='4' fill='#FFF5F5' stroke='#D9534F' />
+        <text x='455' y='330' textAnchor='middle' fontSize='18' fontWeight='bold' fill='#D9534F'>无资源 → gap</text>
+        <text x='455' y='358' textAnchor='middle' fontSize='14' fill='#4A5568'>显式标记能力缺口</text>
+        <text x='310' y='430' textAnchor='middle' fontSize='16' fill='#4A5568'>候选资源以 verification_status 区分</text>
+        <text x='310' y='460' textAnchor='middle' fontSize='16' fill='#4A5568'>candidate_unverified / verified_callable</text>
+      </svg>
+    </Box>
+    <Box style={{ position: 'absolute', left: 60, top: 676, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={{ fontSize: 14, color: '#8B97A8' }}>BioArk 资源智能体系统 · 本周进展汇报</Text>
+      <Text style={{ fontSize: 14, color: '#8B97A8' }}>07 / 15</Text>
+    </Box>
+  </Box>
+</Slide>

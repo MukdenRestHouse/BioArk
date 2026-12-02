@@ -10,8 +10,12 @@ if not exist "%PYTHON%" (
     exit /b 1
 )
 
-echo [1/4] Checking gateway status...
-powershell -NoProfile -Command "try { $h=(Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 2).Content|ConvertFrom-Json; if ($h.api_version -eq 10 -and $h.status -eq 'ready') { exit 0 } } catch {}; exit 1" >nul 2>&1
+REM Read expected API version from source so the launcher never goes stale after a version bump.
+set "EXPECTED_API=10"
+for /f "tokens=3" %%v in ('findstr /b "GATEWAY_API_VERSION" web_gateway.py') do set "EXPECTED_API=%%v"
+
+echo [1/4] Checking gateway status (expected API v%EXPECTED_API%)...
+powershell -NoProfile -Command "try { $h=(Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 2).Content|ConvertFrom-Json; if ($h.api_version -eq %EXPECTED_API% -and $h.status -eq 'ready') { exit 0 } } catch {}; exit 1" >nul 2>&1
 if not errorlevel 1 goto gateway_ready
 
 echo [2/4] Cleaning up any stale gateway on port 8765...
@@ -24,7 +28,7 @@ start "Global Brain MCP Gateway" "%PYTHON%" -u -m web_gateway
 
 set /a attempts=0
 :wait_for_gateway
-powershell -NoProfile -Command "try { $h=(Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 1).Content|ConvertFrom-Json; if ($h.api_version -eq 10 -and $h.status -eq 'ready') { exit 0 } } catch {}; exit 1" >nul 2>&1
+powershell -NoProfile -Command "try { $h=(Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 1).Content|ConvertFrom-Json; if ($h.api_version -eq %EXPECTED_API% -and $h.status -eq 'ready') { exit 0 } } catch {}; exit 1" >nul 2>&1
 if not errorlevel 1 goto gateway_ready
 set /a attempts+=1
 set /a remainder=attempts %% 5

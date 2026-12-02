@@ -1,0 +1,28 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, fontFamily: 'Source Han Sans SC, Arial' }}>
+  <Box style={{ position: 'relative', width: 1280, height: 720 }}>
+    <Box style={{ position: 'absolute', left: 0, top: 0, width: 14, height: 720, background: '#1E4FA8' }} />
+    <Box style={{ position: 'absolute', right: 0, top: 0, width: 500, height: 500, opacity: 0.5 }}>
+      <svg width={500} height={500} viewBox='0 0 520 520'>
+        <circle cx='260' cy='260' r='190' fill='none' stroke='#E8EFF8' strokeWidth='2' />
+        <circle cx='260' cy='260' r='140' fill='none' stroke='#D6DCE5' strokeWidth='2' strokeDasharray='8 8' />
+        <path d='M260 70 L380 145 L380 295 L260 370 L140 295 L140 145 Z' fill='none' stroke='#3D7BD9' strokeWidth='3' />
+        <circle cx='260' cy='70' r='12' fill='#1E4FA8' />
+        <circle cx='380' cy='295' r='12' fill='#3D7BD9' />
+        <circle cx='140' cy='295' r='12' fill='#3D7BD9' />
+        <circle cx='260' cy='370' r='12' fill='#1E4FA8' />
+        <text x='260' y='265' textAnchor='middle' fontSize='30' fontWeight='bold' fill='#1E4FA8'>BioArk</text>
+        <text x='260' y='295' textAnchor='middle' fontSize='15' fill='#8B97A8'>Ontology · Agent · Evidence</text>
+      </svg>
+    </Box>
+    <Box style={{ position: 'relative', zIndex: 1, paddingLeft: 100, paddingTop: 170, width: 760 }}>
+      <Text style={{ fontSize: 22, color: '#3D7BD9', fontWeight: 'bold', letterSpacing: 3, marginBottom: 24 }}>科研进展汇报 · WEEKLY PROGRESS</Text>
+      <Text style={{ fontSize: 66, color: '#1A2230', fontWeight: 'bold', lineHeight: 1.18 }}>BioArk 资源智能体系统</Text>
+      <Text style={{ fontSize: 46, color: '#1E4FA8', fontWeight: 'bold', lineHeight: 1.25, marginTop: 12 }}>本周进展汇报</Text>
+      <Box style={{ width: 560, height: 1, background: '#D6DCE5', marginTop: 32, marginBottom: 24 }} />
+      <Text style={{ fontSize: 22, color: '#4A5568', lineHeight: 1.5 }}>从资源目录到自主执行：能力本体的闭环升级</Text>
+    </Box>
+    <Box style={{ position: 'absolute', left: 100, bottom: 56, zIndex: 1 }}>
+      <Text style={{ fontSize: 16, color: '#8B97A8', lineHeight: 1.6 }}>汇报人：研究生　|　汇报对象：导师与课题组　|　2026 年 12 月 2 日</Text>
+    </Box>
+  </Box>
+</Slide>
