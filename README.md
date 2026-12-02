@@ -21,11 +21,11 @@ BioArk 是一个**本地优先**的资源接入与智能体实验平台：以 `r
 | Agent | 1 个总控 + 9 个专业 Agent（含资源智能、模型智能与互联网研究）+ 可审查启用的「可复用 Agent」机制 | `web_gateway.py` |
 | 资源自治 | 候选发现、模型评估、只读 REST 脚手架生成、人工审批、HEAD 监控、带溯源的图谱入库已实现；当前数据库表中**尚无实际候选/提案/图谱记录** | `resource_registry/lifecycle.py` |
 | 模型问答增益 | 3 组配对测试工具均成功调用，其中 2 组回答引用了返回数据标记；Europe PMC 组 0/6 标记命中——**调用成功不等于正确引用** | `reports/mcp_answer_gain_20261118_102431.json` |
-| 测试 | 77 个单元测试全部通过（约 2.2 秒） | `python -m unittest discover -s tests -v` |
+| 测试 | 242 个单元测试全部通过（约 8 秒） | `python -m unittest discover -s tests -q` |
 | 数据库演进 | SQLite 为当前唯一运行库；PostgreSQL + PostGIS 仅提供建表 SQL 与 Docker Compose，未接入运行链路 | `knowledge_base/sql/001_init_postgres.sql` |
-| 版本管理 | 当前目录**不是 Git 仓库**；修改前请自行备份 | — |
+| 版本管理 | 当前目录由 Git 管理；修改前请检查工作区差异并备份重要数据 | `git status --short` |
 
-> 本地环境快照：Ollama 正在运行，已安装 `qwen3.5:9b`（默认）与 `qwen3-vl:4b`，旧的 `qwen3:4b` 已移除；`127.0.0.1:8765` 上存在一个旧网关进程时，启动器会检查 API 版本并提示重启。
+> 本地环境快照：Ollama 正在运行，已安装 `qwen3.5:9b`（默认）与 `qwen3-vl:4b`，旧的 `qwen3:4b` 已移除；`127.0.0.1:8765` 上存在一个旧版本网关进程时，启动器会检查 API 版本并自动结束它、拉起当前版本。
 
 ---
 
@@ -36,6 +36,7 @@ BioArk 是一个**本地优先**的资源接入与智能体实验平台：以 `r
 - `mcp_servers/registry_server.py` 提供 12 个工具：基础 4 个（`list_resources`、`search_resources`、`get_resource`、`resource_status_summary`）+ 分类筛选 `search_resources_by_taxonomy`、可调用性诊断 `resource_callability`、分级说明 `list_integration_grades`、能力目录 `capability_catalog` / `resources_for_capability`、规划 MCP 目录 `planned_mcp_catalog` / `resources_for_planned_mcp`、覆盖报告 `resource_coverage_report`。
 - `resource_registry/taxonomy.py` 按原表 13 列 + 映射表 25 列确定性地回填 `resource_type` / `access_method` / `auth_type`，并新增 `resource_taxonomy`（含证据串）、`resource_capability_map`、`capability_domains`、`planned_mcp_servers` 四张表。运行 `python -m resource_registry.taxonomy`（`--dry-run` 预览；幂等；人工改过的分级不会被覆盖）。**自动分级仅供分诊，需人工复核**。
 - `mcp_servers/domain_catalog.py` 读取 `resource_reflection.xlsx` 的「619资源能力映射」，把 12 个能力域（CAP-01～CAP-12）聚合为 8 个业务域；619 条映射与 SQLite 注册表可一一关联（`python -m scripts.check_domain_catalog` 已验证）。
+- `resource_registry/open_resource_ontology.py` 将旧目录幂等同步为未验证的本体候选；URL 仅在可安全规范化且不重复时登记为官方地址，FTS5 索引支持名称/用途检索。此同步不代表资源已接通或验证。
 - **注意**：7 个「一级域」来自资源总表，8 个「业务域」来自能力映射，是两套不同口径，不可混用。
 
 ### 2.2 MCP 服务（stdio 传输，浏览器不直接访问）
@@ -54,11 +55,11 @@ BioArk 是一个**本地优先**的资源接入与智能体实验平台：以 `r
 网关每次调用按请求拉起子进程，**不接受浏览器传入任意命令、模块路径或 shell 表达式**；允许列表来自 `config/mcp_servers.json`。
 
 ### 2.3 Web 网关与前端
-- `web_gateway.py`（API **v8**）：仅绑定 `127.0.0.1`，默认端口 8765（`GLOBALBRAIN_WEB_PORT` 可覆盖）；同时提供静态页面与同源 API。
+- `web_gateway.py`（API **v9**）：仅绑定 `127.0.0.1`，默认端口 8765（`GLOBALBRAIN_WEB_PORT` 可覆盖）；同时提供静态页面与同源 API。
 - **BioArk 系统提示词框架**：`bioark_prompt.py` 是全系统"基础版"提示词的单一事实来源，集中定义 BioArk 角色定位、基本回答原则、工具调用原则、专业分析原则（生命科学/生物医药 + 金融企业分析）、金融分析规则与回答风格六大部分。总控 Agent、基础问答与专业 Agent 三层提示词统一经 `with_foundation()` 把这些基础原则置于各自运行细则之前——要调整 BioArk 的基础行为，只改这一个文件即可全系统生效，无需逐处修改网关代码。运行细则（智能路由触发条件、拒绝检测降级、MCP 工具约束、安全边界）仍保留在 `web_gateway.py`。提示词已按本地模型速度做过精简：基础框架 1363→744 字，总控细则约 2400→1223 字，并加入“默认 300 字内、用户要求深入再展开”的简洁约束——实测同一问题生成 token 数明显下降，端到端耗时随之缩短。
-- **对话链路（智能路由）**：总控 Agent 默认直接回答——通用常识、企业背景、科普、概念解释、基于上下文的追问、写作翻译等一律不委派；仅当用户明确要求实时数据/最新论文/最新审批、点名 Agent、确需额外专业模型能力时才委派专业 Agent。委派后专业 Agent 自主从共享 MCP 工具池选择工具；当专业 Agent 返回"无法提供"类拒绝回答时，系统会确定性检测（`_is_refusal_answer`，中英文拒绝短语且无实质内容）并在工具结果中标注 `refusal_detected`，总控据此用自身知识补充回答；若总控仍复述拒绝语，会再执行一次有界补充轮次，并明确标注哪些结论未经实时核验。带有边界说明的回答（如"无法核验最新数据，但一般而言……"）不会被误判为拒绝。显示真实执行阶段、当前 Agent 与工具调用，不展示模型思维链。单轮限制：20 条消息 × 8000 字、工具 4 轮/8 次、Agent 3 轮/6 次、请求体 64 KiB。
+- **对话链路（智能路由）**：总控 Agent 默认直接回答——通用常识、企业背景、科普、概念解释、基于上下文的追问、写作翻译等一律不委派；仅当用户明确要求实时数据/最新论文/最新审批、点名 Agent、确需额外专业模型能力时才委派专业 Agent。委派后专业 Agent 仅能发现其职责范围内的 MCP 工具；目录缓存 60 秒，配置变更会生成新缓存键。各 Agent 按需裁剪工具列表，避免把全部工具 schema 一并交给小模型；当专业 Agent 返回"无法提供"类拒绝回答时，系统会确定性检测（`_is_refusal_answer`，中英文拒绝短语且无实质内容）并在工具结果中标注 `refusal_detected`，总控据此用自身知识补充回答；若总控仍复述拒绝语，会再执行一次有界补充轮次，并明确标注哪些结论未经实时核验。带有边界说明的回答（如"无法核验最新数据，但一般而言……"）不会被误判为拒绝。显示真实执行阶段、当前 Agent 与工具调用，不展示模型思维链。单轮限制：20 条消息 × 8000 字、工具 4 轮/8 次、Agent 3 轮/6 次、请求体 64 KiB。
 - **工具使用方式**：工具通过对话链路自动调用（专业 Agent 从共享工具池选择）；原「MCP 工具工作台」手动调用面板与「资源自治中心」操作面板已从前端移除——两者面向开发者调试，对终端用户无实际意义。后端 MCP 服务与 HTTP API 全部保留，可继续通过对话或外部 MCP 客户端调用。
-- **执行详情与因果关系图**：每次通过网关实际执行的 MCP 工具调用都会记录到 SQLite，并关联聊天 `task_id`、步骤、MCP 服务版本（服务未提供时记录 `unknown`）、状态、耗时、脱敏参数摘要、结果摘要、错误类别与可追溯来源。聊天回复提供「执行详情」和「因果关系图」两个入口；详情只展示已脱敏记录，不包含原始对话、模型思维链、API Key 或工具原始输出。自由文本参数不保留原文；来源 URL 移除查询和片段，并拒绝本地、私有 IP 与疑似患者/用户路径。因果关系单独存储，只有本次工具成功结果中出现过的 HTTPS 来源可作为证据；置信等级由固定规则结合研究设计、证据等级、验证状态、混杂控制和来源域名多样性计算，不接受模型自行给分，也不等同于因果证明。管理员审计 API 需要设置 `GLOBALBRAIN_ADMIN_TOKEN`。
+- **执行详情与因果关系图**：每次通过网关实际执行的 MCP 工具调用和本地模型调用都会记录到 SQLite，并关联聊天 `task_id` 与步骤。MCP 记录服务版本、状态、耗时、脱敏参数摘要、结果摘要、错误类别与可追溯来源；模型记录模型标识、提示词 SHA-256、token 数和耗时，不保存提示词或原始输出。聊天回复提供「执行详情」和「因果关系图」两个入口；详情只展示脱敏记录，不包含模型思维链、API Key 或工具原始输出。自由文本参数不保留原文；来源 URL 移除查询和片段，并拒绝本地、私有 IP 与疑似患者/用户路径。因果关系单独存储，只有本次工具成功结果中出现过的 HTTPS 来源可作为证据；置信等级由固定规则结合研究设计、证据等级、验证状态、混杂控制和来源域名多样性计算，不接受模型自行给分，也不等同于因果证明。管理员审计 API 需要设置 `GLOBALBRAIN_ADMIN_TOKEN`。
 - **资源驾驶舱**：左侧七个资源一级域视图；可拖动/缩放世界地图与指标图表，指标经公共卫生 MCP 实时查询 World Bank（18 个白名单指标，取各国 2020–2024 最新非空值），并标注来源与检索时间；不展示资源总数、领域数量或实时数据状态面板。
 - **资源利用视图**（顶部「资源利用 · 619」按钮）：展示 619 条分级分布、12 个能力域、16 个规划 MCP，并支持自然语言从全表找资源（经 `/api/mcp/call` 调 `resource-bridge`）。
 - **审计视图**：读取 `reports/resource_audit_data.js` 展示 619 条 URL 审计结果（静态构建数据，需重跑脚本+重建 JS 才更新）。
@@ -96,11 +97,14 @@ BioArk 是一个**本地优先**的资源接入与智能体实验平台：以 `r
    - 模型不确定时可返回空数组；这是预期行为，不要把它当作故障。
 
 2. **受限但可用的互联网检索**
-   - `internet-research` 提供 9 个工具：Europe PMC、Crossref、OpenAlex（文献），Wikipedia（背景），`read_public_page`（公开页面纯文本），`search_public_resources`（GitHub、GitLab、Hugging Face、Zenodo 固定目录），以及通用/金融能力 —— `search_duckduckgo`、`finance_quote`、`read_finance_page`。
+   - `internet-research` 提供 16 个工具（含 `forecast_stock`、`forecast_time_series`）：Europe PMC、Crossref、OpenAlex（文献），Wikipedia（背景），`read_public_page`（公开页面纯文本），`search_public_resources`（GitHub、GitLab、Hugging Face、Zenodo 固定目录），以及通用/金融能力 —— `search_duckduckgo`、`finance_quote`、`finance_history`、`search_financial_company`、`search_company_news`、`get_company_financials`、`analyze_stock`、`read_finance_page`。
    - `search_duckduckgo` 使用免费、无需 Key 的 DuckDuckGo Instant Answer API，覆盖即时答案、定义与相关主题，适合非学术的一般性问题；它**不是完整网页索引**，很多查询会返回空结果，工具如实返回而不伪造。
-   - 金融数据由 `finance_quote(symbol, range)` 与 `read_finance_page(symbol, provider)`（固定 Google Finance / Yahoo Finance 公司页 URL，含新闻标题）提供。`finance_quote` 采用**多源自动回退**：腾讯财经（主）→ 新浪财经（备，仅美股）→ Yahoo Finance（末，另提供近期收盘序列），单个数据源被限流或封禁不会导致行情不可用；支持美股（`AAPL`）、A 股（`600519`）、港股（`00700`）、A 股指数（`sh000001`）及显式市场前缀。返回价格、昨收、涨跌额/幅、开盘、日内高低、成交量、行情时间与来源。股票代码严格校验（1–24 位字母数字与 `.` `^` `-`），不接受任意 URL，跳转仅限原域名；数据可能延迟，明确标注为不可信外部数据且不构成投资建议。
+   - 金融接口彼此独立：`finance_quote(symbol)` 只返回当前行情快照（腾讯财经 → 新浪财经 → Yahoo Finance 自动回退）；`finance_history(symbol, period)` 返回 Yahoo Finance 日线 OHLCV、成交量和复权收盘序列。支持美股（`AAPL`）、A 股（`600519`）、港股（`00700`）、A 股指数（`sh000001`）及显式市场前缀；行情可能延迟、被限流或不完整。
+   - `search_financial_company(query)` 和 `search_company_news(query)` 使用 Yahoo Finance 公开搜索端点提供公司/代码匹配、可用企业资料字段及新闻标题；它们不是发行人官方资料，也不保证完整。`get_company_financials(symbol)` 从 SEC EDGAR Company Facts / Submissions API 返回美国申报公司的结构化财务事实和近期申报；可设置 `BIOARK_SEC_USER_AGENT` 为带联系信息的描述性 User-Agent，以符合 SEC 公平访问要求。
+   - 股票预测由 `forecast_stock` 的确定性流程处理（见 2.9）；`analyze_stock(company_or_symbol, period)` 保留为分项原始数据工具，中文名称和 A 股/港股代码经腾讯财经识别。
    - 页面读取不接受内网/本地/带凭据/非标准端口地址，禁止跳转到未批准域名，1 MB 下载上限，仅 `text/html`、`text/plain`、`application/json`，返回内容明确标记为不可信数据。
    - 搜索工具仍只访问固定 API，不接受模型自定义 URL。默认遵循系统代理；在不受代理拦截的环境可设 `GLOBALBRAIN_STRICT_DNS=true` 增加 DNS 全公网解析检查。
+   - GitHub 搜索使用默认相关性排序，并默认过滤 `stars:>50`、近一年有更新且未归档的仓库；设置可选 `GITHUB_TOKEN` 可提高 API 配额。候选返回 stars、topics、许可证、更新时间、归档状态等信号，但仍标记为未验证。
    - 外网可用性取决于数据源策略：受限网络/共享代理可能返回 403（Wikipedia robot policy、Yahoo Finance 反爬）、429（OpenAlex 限流）或 502（DuckDuckGo），工具会如实报错，不会伪造结果。行情类查询已通过多源回退规避单点封锁，但若三个来源同时不可用，`finance_quote` 会明确列出每个源的失败原因，而不是返回空数据。
 
 ### 2.7 全球开放资源智能发现与本体
@@ -109,12 +113,14 @@ BioArk 是一个**本地优先**的资源接入与智能体实验平台：以 `r
 - 先检索 BioArk 现有资源目录/本体，确认能力缺口后才搜索固定公开目录：GitHub、GitLab、Hugging Face、Zenodo。另可使用现有 Europe PMC、Crossref、OpenAlex 学术搜索与受限的官方网页读取。**当前不是全网爬虫，也未接入所有用户列举的目录**；不支持的目录不会假称已搜索。
 - 候选结果只是待核验线索；仅凭仓库元数据、文档或搜索结果，不会判定免费、许可明确或可调用。认证、价格、免费额度、许可证和维护信息未知时保留 `unknown`，候选默认 `candidate_unverified`。
 - 本体实体仅保存类型、名称和用途；详细注册中心另存官方地址、提供方、领域/能力、输入输出 schema、访问与认证、价格/免费额度、许可证、依赖、安装/API 文档、MCP 状态、维护状态、安全风险、信心及验证证据。支持 `PROVIDES`、`BELONGS_TO`、`HAS_CAPABILITY`、`DEPENDS_ON`、`LICENSED_UNDER`、`EVALUATED_BY` 等关系，并可查重、显式关联实体。
+- 既有 619 条目录已幂等同步并逐行保存在 `resource_catalog_sources`，映射到 591 个去重资源节点和 7 个域节点；共 598 个实体进入 FTS5 索引。全部注册项仍为 `candidate_unverified`，重复名称不会伪装成独立节点，共享/无效 URL 不会被登记成唯一官方地址。
 - `verified_callable` 仅接受成功的运行时 API/MCP 调用证据；文档检查不能替代运行验证。资源发现和登记不会安装依赖、执行外部代码、绕过鉴权或自动启用 MCP；构建/发布仍须审查与批准。
 
 ### 2.8 全球垂直领域模型发现与调度
 
 - **Model Intelligence Agent** 可在用户点名、明确要求在线模型，或本地模型/现有工具确实缺少任务能力时由总控委派；按任务能力筛选，而非只按模型所属领域。
 - `search_model_catalogs` 当前直接查询 Hugging Face、GitHub 与 OpenRouter 公共目录；Hugging Face 支持 Google/DeepMind、Meta、Microsoft、Allen Institute 等发布方筛选。ModelScope 的常见公开 API 路径实测返回 404，当前未接入稳定机器检索；不声称已搜索。开源权重、研究代码和网页 Demo 只作候选，除非单独验证，不会当作可调用 API。
+- GitHub 模型候选搜索同样采用默认相关性排序、`stars:>50`、近一年更新和未归档过滤，并返回 stars、topics、许可证、更新时间等元数据；这些只是筛选信号，不替代模型卡、许可或实际调用验证。
 - `list_free_hosted_models` 实时检查 OpenRouter 公共目录，只列出模型 ID 以 `:free` 结尾且输入/输出价格都为 0 的项目。该免费状态、限额和可用性会变化；实际推理仍需用户自行配置 OpenRouter API Key：
 
   ```powershell
@@ -132,6 +138,37 @@ BioArk 是一个**本地优先**的资源接入与智能体实验平台：以 `r
    - 默认仍需人工批准。若确需自动进化，可显式设置 `GLOBALBRAIN_AUTO_APPROVE_LEARNED_AGENTS=true`：只有工具证据全部来自本轮成功调用的提案才会自动 `active`，并写入审查说明。生产环境建议保持默认关闭。
 
 ---
+
+### 2.9 量化预测、行业/能力本体与自动更新（2026-12-02）
+
+**股票等价格预测（`forecast_stock`）**
+
+- 问"某股票/指数/ETF 未来走势、目标价、估计股价"时，网关不再让模型挑工具，而是走确定性流程（`web_gateway._stock_forecast_chat` + `stock_forecast_flow.py`）：代码解析预测期限 → 模型只负责指出标的名称（必须是用户原话里出现的文字）→ 调用 `forecast_stock` → 代码渲染全部数字 → 模型写一段解读。
+- `forecast_stock(company_or_symbol, horizon_days)` 接受中英文名称或代码（贵州茅台、600519、00700、AAPL、沪深300）。名称经腾讯财经检索解析；日线取腾讯前复权 K 线（最多 800 根），失败回退 Yahoo。A 股和港股此前因 Yahoo 不认裸代码和中文名而拿不到历史行情，现已可用。
+- 预测由 `resource_registry/forecasting.py` 完成，纯标准库：五个透明模型（随机游走、漂移、AR(1)、Holt 阻尼趋势、均线回归）在所问期限上做滚动起点回测。只有误差比随机游走低 5% 以上、且互不重叠的回测窗口不少于 20 个时才采用该模型并给出方向；否则中枢取现值、**不判断涨跌**，只给 10%/50%/90% 分位情景和 80% 区间。
+- 模型解读受两道检查：出现数据里没有的小数或百分比、或在回测不支持方向时写了"可能上涨"之类的判断，解读会被整段丢弃，只保留量化结果并给出 warning。Ollama 不可用时仍返回量化结果。
+- 期限上限 250 个交易日；财报只覆盖 SEC 登记公司；新闻标题来自东方财富（中文）或 Yahoo（英文），未经核实。`forecast_time_series(values, horizon)` 对任意正值序列提供同样的回测预测。
+
+**本体基座（`resource_registry/ontology_base.py`，种子在 `ontology/seed/`，合计约 44 KB）**
+
+- `industries.jsonl`：《国民经济行业分类》（GB/T 4754-2017）全部 20 个门类、97 个大类，加上医药、医疗器械、医学研发、卫生等 17 个下钻节点，共 134 个行业节点，每个只存代码、名称、一句话用途。
+- `capabilities.jsonl`：74 个受控能力节点（如 `cap.bio.docking`、`cap.ts.forecast`），带中文/英文关键词和 GitHub 监测查询。
+- `modules.jsonl`：七大领域、42 个模块与行业的对应；`builtin_tools.jsonl`：14 个内置 MCP 工具及其能力。
+- `sync_base()` 幂等地把种子写入本体表，并按确定性关键词规则把 591 个目录资源挂到能力（`HAS_CAPABILITY`）和行业（`SERVES`）上，不调用模型；种子或目录没变时直接跳过。
+- 内置工具只有在 `execution_events` 里有成功调用记录时才标为 `verified_callable`。
+- 查询入口：MCP 工具 `find_resources_for_task`、`resources_for_capability`、`resources_for_industry`、`list_ontology_capabilities`、`ontology_update_status`；HTTP `GET /api/ontology/search?task=`、`GET /api/ontology/status`。
+
+**自动更新（`resource_registry/ontology_updater.py`，配置 `config/ontology_update.json`）**
+
+- 网关启动后有一个后台线程，每 24 小时运行一次（`GLOBALBRAIN_ONTOLOGY_AUTOUPDATE=0` 可关闭）；也可在驾驶舱点"立即更新本体"或 `POST /api/ontology/update`。
+- 每次运行做四件事，互不影响：重放种子；刷新最久未检查的 30 个 GitHub 仓库的 stars、最近推送、归档状态、许可证，并据此标记 `active / stale / archived / missing`；按能力的监测查询搜索 GitHub，把通过固定规则（≥200 stars、一年内有推送、未归档、非 fork、有可识别许可证、有描述、不是 awesome 列表）的仓库登记为 `candidate_unverified`；从世界银行找覆盖 ≥150 个国家且数据在 6 年内的指标，加入驾驶舱。
+- **不安装、不执行任何发现的代码**，无人工审核环节。
+- 存储上限：数据库 1024 MB、磁盘剩余保护线 40 GB、自动发现资源累计 5000 条、每次最多 15 条且每个查询最多 3 条、用途文本截断到 300 字；信号表每个资源只保留一行。触及上限时停止新增并在状态里说明原因。
+- 未配置 `GITHUB_TOKEN` 时 GitHub 核心接口每小时只有 60 次配额（同一出口 IP 共享），信号刷新经常被限流；配置后可稳定运行。
+
+**驾驶舱自动上新**
+
+- 页面的图层和指标改由 `GET /api/cockpit-config` 下发（表 `cockpit_indicators`），更新器加入的指标自动出现并带"新"标记；World Bank 指标白名单随该表扩展。指标中文名由本地模型翻译，译不出中文时保留英文原名；单位沿用世界银行原文。
 
 ## 3. 快速开始（Windows / PowerShell）
 
@@ -161,9 +198,9 @@ python -m scripts.check_domain_catalog  # 期望：619 条映射全部可关联
 
 ### 启动面板
 
-**最简单**：双击 `start_dashboard.bat`。它会检查 `/api/health` 的 API 版本、在独立可见窗口启动网关，并打开 `http://127.0.0.1:8765`。若提示旧版网关占用端口，先关闭旧网关窗口再重试。
+**最简单**：双击 `start_dashboard.bat`。它会检查 `/api/health` 的 API 版本，只要不是当前版本（v9），就会自动结束占用 8765 的旧网关并拉起当前版本，然后在独立可见窗口启动网关、打开 `http://127.0.0.1:8765`。因此**代码升级到新 API 版本后不必手动关旧网关窗口**，启动器会自愈。
 
-启动器还会检测 8765 端口是否被**其他项目或环境**的网关占用：若占用者不是从本目录 `.venv` 派生（沿父进程链判断），会自动结束它再启动，避免浏览器连到错误进程。注意 `.venv` 基于 Anaconda 创建（`pyvenv.cfg` 的 `home = C:\Users\huang\Anaconda3`），所以网关子进程显示为 `Anaconda3\python.exe` 是**正常**的，不是故障。
+启动器只结束命令行里含 `web_gateway` 的进程（沿父进程链一并清理），避免误杀普通 Python 进程；若 8765 被**非网关程序**占用，则给出明确报错而不强杀。注意 `.venv` 基于 Anaconda 创建（`pyvenv.cfg` 的 `home = C:\Users\huang\Anaconda3`），所以网关子进程显示为 `Anaconda3\python.exe` 是**正常**的，不是故障。
 
 手动启动：
 
@@ -181,7 +218,7 @@ Get-NetTCPConnection -LocalPort 8765 -State Listen | Select-Object OwningProcess
 Get-CimInstance Win32_Process -Filter "name='python.exe'" | Select-Object ProcessId,ParentProcessId,CommandLine
 ```
 
-若出现多个 `web_gateway` 进程，全部结束后重新双击 `start_dashboard.bat`。
+若出现多个 `web_gateway` 进程，重新双击 `start_dashboard.bat` 即可——启动器会自动清理所有旧版本网关进程并拉起当前版本，无需手动逐个结束。只有 8765 被非网关程序占用时才需要手动处理。
 
 > 不要直接双击 `index.html`：`file://` 页面受浏览器安全策略限制，无法访问网关，MCP 与 Qwen 功能不可用。
 
@@ -225,7 +262,7 @@ $env:GLOBALBRAIN_OLLAMA_MODEL = "qwen3.5:4b" # 切换聊天模型，只需改这
 
 ---
 
-## 4. API 速查（网关 v8）
+## 4. API 速查（网关 v9）
 
 **GET**
 
@@ -266,7 +303,7 @@ $env:GLOBALBRAIN_OLLAMA_MODEL = "qwen3.5:4b" # 切换聊天模型，只需改这
 ```
 global-brain-v2/
 ├── index.html                  # 单页前端：对话、资源驾驶舱、资源利用、审计
-├── web_gateway.py              # 本地 HTTP 网关 + Agent 编排（API v8）
+├── web_gateway.py              # 本地 HTTP 网关 + Agent 编排（API v9）
 ├── start_dashboard.bat         # Windows 启动器（校验 API 版本并自动打开面板）
 ├── resource.xlsx               # 619 条资源总表（7 个工作表，原始输入）
 ├── resource_reflection.xlsx    # 能力映射/领域 MCP/插件契约等（代码读取「619资源能力映射」）
@@ -284,10 +321,10 @@ global-brain-v2/
 │   ├── learned_agents_server.py   # 已批准 Agent 的 MCP 复用
 │   └── README.md               # 八域工具清单
 ├── scripts/                    # 当前使用的离线流水线（导入/统计/审计/评估/基准）
-├── tests/                      # 77 个 unittest 测试
+├── tests/                      # 242 个 unittest 测试
 ├── agents/ connectors/         # 职责说明与连接器开发规范
 ├── config/
-│   ├── mcp_servers.json        # 网关实际加载的 13 个服务定义（{python}/{project_root} 占位符）
+│   ├── mcp_servers.json        # 网关实际加载的 14 个服务定义（{python}/{project_root} 占位符）
 │   ├── openworker_mcp.example.json  # 外部 MCP 客户端示例（需替换绝对路径）
 │   ├── models.yaml / database.yaml / resources.yaml
 │   └── mcp_gateway.json        # 早期示例配置，当前代码未引用
@@ -321,7 +358,7 @@ global-brain-v2/
 python -m unittest discover -s tests -v
 ```
 
-103 个测试覆盖：网关健康/API 版本、Agent 路由与工具白名单、Ollama 工具调用回环、World Bank 指标白名单与错误处理、MCP 客户端调用、URL 审计进度/中断、资源接入评估一对一连接约束、生命周期审批/SSRF 防护/知识图谱证据、Agent 批量评估续跑、问答增益基准数据提取、OpenAlex/Wikipedia/DuckDuckGo/页面读取的安全边界、行情多源回退与代码归一化（美股/A股/港股/指数，腾讯优先、Yahoo 兜底、三源全失败如实报错）、股票代码注入与金融页跳转防护、能力缺口自动发现与已学 Agent 的 MCP 调用限制、资源分类分级回填与幂等性、目录/资源桥工具诊断、资源利用 API 与缺表降级、总控智能路由 prompt（直接回答优先/强制委派触发条件/工具失败降级）与专业 Agent 工具失败降级 prompt、专业 Agent 拒绝回答的确定性检测与总控知识补充降级（含有边界回答不被误判）、Ollama 上下文/思考选项（防止空 content）、SSE 流式增量转发与工具调用缓冲、BioArk 基础提示词框架六大部分及三层注入、总控经 `discover_resources_from_gap` 登记能力缺口候选等。
+242 个测试覆盖：量化预测与回测、股票预测对话流程、行业/能力本体与自动更新、网关健康/API 版本、Agent 路由与工具白名单、Ollama 工具调用回环、World Bank 指标白名单与错误处理、MCP 客户端调用、URL 审计进度/中断、资源接入评估一对一连接约束、生命周期审批/SSRF 防护/知识图谱证据、Agent 批量评估续跑、问答增益基准数据提取、OpenAlex/Wikipedia/DuckDuckGo/页面读取的安全边界、行情快照与历史序列分离、SEC 财报与公司/新闻接口、金融分析工作流与证据充分性门槛、股票预测强制路由及不足数据拦截、工具参数格式兼容、股票代码注入与金融页跳转防护、能力缺口自动发现与已学 Agent 的 MCP 调用限制、资源分类分级回填与幂等性、目录/资源桥工具诊断、资源利用 API 与缺表降级、FTS5 本体检索及安全 URL 同步、GitHub 资源/模型发现信号、执行详情中的提示词哈希与 token 统计、MCP 工具缓存与 Agent 工具池裁剪、总控智能路由 prompt、专业 Agent 拒绝降级、Ollama 上下文/思考选项、SSE 流式转发及 BioArk 提示词框架。
 
 常用人工核验：
 
@@ -344,6 +381,6 @@ curl http://127.0.0.1:8765/api/ollama/status
 6. **网关需手动重启以应用新代码**：旧进程可能停留在旧 API 版本；启动器会拒绝打开旧版面板。
 7. **安全**：默认只监听回环地址；仍应避免在配置或文档中写入 API Key，生产部署前修改数据库默认口令、设置备份与访问控制。
 8. **外网与模型提案不可信**：受限网络会触发数据源 403/429；自动发现的候选与自动批准的 Agent 都只基于模型证据与本地校验，仍需核验官方接口、许可和数据内容。
-9. 目录不是 Git 仓库；代码与 `registry.db` 的变更请自行备份。
+9. 目录由 Git 管理；修改前检查工作区差异，并为重要本地数据保留备份。
 
 详细实施路线与验收口径见 `IMPLEMENTATION_PLAN.md`；领域工具细节见 `mcp_servers/README.md`；自治与连接器治理见 `agents/README.md`、`connectors/README.md`；评估结论见 `reports/resource_mcp_evaluation_summary_20261118.md`。
