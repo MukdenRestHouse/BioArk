@@ -45,7 +45,7 @@
   .header .stat b{font-size:16px; color:var(--txt);}
   .header .stat span{display:block; font-size:10px; color:var(--dim);}
   .header .actions{display:flex;gap:8px;}
-  .header .actions button:not(#workspace-toggle-button){display:none}
+  .header .actions button:not(#workspace-toggle-button):not(#tool-ontology-button){display:none}
   .btn{background:var(--panel2); border:1px solid var(--line); color:var(--txt); padding:7px 14px;
     border-radius:8px; font-size:12px; cursor:pointer; transition:.2s;}
   .btn:hover{border-color:var(--accent); color:#fff;}
@@ -150,6 +150,29 @@
   .audit-table th{position:sticky;top:0;z-index:1}.audit-table a{color:#2563eb}
   .status-pill{display:inline-block;border-radius:12px;padding:3px 7px;background:var(--panel2);white-space:nowrap}
   .audit-note{margin-top:12px}
+  .tool-ontology-panel{width:min(1320px,97vw);height:min(900px,90vh);display:flex;flex-direction:column;overflow:hidden}
+  .tool-ontology-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+  .tool-ontology-head .close{float:none}
+  .tool-ontology-head h2{margin-bottom:5px}
+  .tool-ontology-head p{font-size:11px;color:var(--sub);line-height:1.6}
+  .tool-ontology-controls{display:grid;grid-template-columns:minmax(190px,1fr) minmax(150px,220px) minmax(150px,210px) auto;gap:8px;margin:12px 0}
+  .tool-ontology-controls input,.tool-ontology-controls select{min-width:0;background:#fff;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:8px;font:inherit;font-size:11px}
+  .tool-ontology-count{font-size:11px;color:var(--sub);margin:0 0 8px}
+  .tool-ontology-table-wrap{flex:1;min-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .tool-ontology-table{width:100%;border-collapse:collapse;font-size:11px}
+  .tool-ontology-table th,.tool-ontology-table td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top;color:var(--sub)}
+  .tool-ontology-table th{position:sticky;top:0;z-index:1;background:#f4f5f7;color:var(--txt);white-space:nowrap}
+  .tool-ontology-name{min-width:130px;color:var(--txt);font-weight:600}
+  .tool-ontology-purpose{min-width:240px;max-width:440px;line-height:1.55}
+  .tool-ontology-url{white-space:nowrap;color:#2563eb;text-decoration:none}
+  .tool-ontology-status{display:inline-block;padding:3px 7px;border:1px solid #f1d29a;border-radius:12px;background:#fff8e8;color:#8a5a00;white-space:nowrap}
+  .tool-ontology-status.verified{border-color:#a6ddbf;background:#edfaf2;color:#176b3a}
+  .tool-ontology-status.unavailable{border-color:#f0b4b4;background:#fff1f1;color:#9b2626}
+  .tool-ontology-empty{padding:30px;text-align:center;color:var(--dim)}
+  .tool-ontology-pagination{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin-top:10px;font-size:11px;color:var(--sub)}
+  .tool-ontology-pagination .btn{padding:6px 10px}
+  .tool-ontology-pagination .btn:disabled{opacity:.45;cursor:not-allowed}
+  @media(max-width:760px){.tool-ontology-controls{grid-template-columns:1fr 1fr}.tool-ontology-controls input{grid-column:1/-1}}
   .activity-summary{display:flex;gap:8px;margin:12px 16px}
   .activity-kpi{background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 12px;min-width:92px}
   .activity-kpi b{font-size:15px}.activity-kpi span{display:block;color:var(--dim);font-size:10px;margin-top:2px}
@@ -181,6 +204,26 @@
   .qwen-text.streaming::after{content:"";display:inline-block;width:2px;height:1em;margin-left:3px;
     vertical-align:-2px;background:var(--accent);animation:qwen-caret 1s steps(1) infinite}
   @keyframes qwen-caret{50%{opacity:0}}
+  /* 助手输出的 Markdown 渲染（用户消息仍为纯文本） */
+  .qwen-message.assistant .qwen-text{white-space:normal}
+  .qwen-text .md-p{margin:0 0 8px}
+  .qwen-text .md-p:last-child{margin-bottom:0}
+  .qwen-text .md-h{margin:12px 0 6px;font-size:15px;line-height:1.5;color:#16233a}
+  .qwen-text .md-h:first-child{margin-top:0}
+  .qwen-text .md-list{margin:6px 0 10px;padding-left:22px}
+  .qwen-text .md-list li{margin:3px 0}
+  .qwen-text .md-quote{margin:8px 0;padding:6px 10px;border-left:3px solid #a8c4f0;background:#f5f8fe;color:#3b4a60;border-radius:0 6px 6px 0}
+  .qwen-text .md-pre{margin:9px 0;padding:10px 12px;overflow-x:auto;background:#f3f5f9;border:1px solid #e3e8f0;border-radius:8px;color:#243149;font-size:12px;line-height:1.6}
+  .qwen-text .md-code{padding:1px 5px;border-radius:4px;background:#eef2f8;color:#a8346b;font-size:.92em;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+  .qwen-text .md-pre .md-code{background:none;padding:0;color:inherit}
+  .qwen-text .md-hr{margin:12px 0;border:0;border-top:1px solid #e4e9f0}
+  .qwen-text .md-link{color:#2563eb;text-decoration:none;border-bottom:1px solid #bfd3f5}
+  .qwen-text .md-link:hover{color:#1d4ed8}
+  .qwen-text .md-table{border-collapse:collapse;width:100%;margin:9px 0;font-size:13px}
+  .qwen-text .md-table th,.qwen-text .md-table td{border:1px solid #e1e7f0;padding:6px 9px;text-align:left;vertical-align:top}
+  .qwen-text .md-table th{background:#f4f7fc;color:#243149;font-weight:600}
+  .qwen-text strong{font-weight:700;color:#16233a}
+  .qwen-text.streaming .md-p:last-child{display:inline}
   .qwen-tools{font-size:11px;color:#15803d;margin-top:6px;line-height:1.6}
   .qwen-task-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
   .qwen-task-button{padding:5px 9px;border:1px solid #dbe4f3;border-radius:7px;background:#fff;color:#365b91;
@@ -430,6 +473,7 @@
       <button class="btn" onclick="showResourceUtil()">资源利用 · 619</button>
       <button class="btn" onclick="showResourceAudit()">资源接入实况 · 619</button>
       <button class="btn" onclick="refreshDashboard()">刷新实况</button>
+      <button class="btn" id="tool-ontology-button" type="button" onclick="showToolOntology()">工具清单</button>
       <button class="btn" id="workspace-toggle-button" type="button" onclick="toggleWorkspaceView()">资源工作台</button>
     </div>
   </div>
@@ -564,6 +608,45 @@
     </main>
   </div>
 </section>
+
+<div class="overlay" id="tool-ontology-overlay" role="dialog" aria-modal="true" aria-labelledby="tool-ontology-title">
+  <div class="arch tool-ontology-panel">
+    <div class="tool-ontology-head">
+      <div>
+        <h2 id="tool-ontology-title">工具清单</h2>
+        <p>查看已纳入本体的资源名称、用途、所属领域和验证状态。目录登记不代表接口已接通或工具已验证可调用。</p>
+      </div>
+      <button class="task-record-close" type="button" aria-label="关闭工具清单" onclick="hideToolOntology()">✕</button>
+    </div>
+    <div class="tool-ontology-controls">
+      <input id="tool-ontology-query" type="search" placeholder="搜索名称或用途，例如蛋白质、行情、文献" onkeydown="if(event.key==='Enter')loadToolOntology(true)">
+      <select id="tool-ontology-domain" aria-label="按领域筛选"><option value="">全部领域</option></select>
+      <select id="tool-ontology-status" aria-label="按验证状态筛选">
+        <option value="">全部验证状态</option>
+        <option value="candidate_unverified">待验证</option>
+        <option value="verified_callable">已验证可调用</option>
+        <option value="verified_installable">已验证可安装</option>
+        <option value="needs_adapter">需要适配</option>
+        <option value="guidance_only">仅方法指导</option>
+        <option value="data_only">仅数据资源</option>
+        <option value="unavailable">暂不可用</option>
+      </select>
+      <button class="btn primary" type="button" onclick="loadToolOntology(true)">搜索</button>
+    </div>
+    <div class="tool-ontology-count" id="tool-ontology-count" role="status">正在读取本体目录…</div>
+    <div class="tool-ontology-table-wrap">
+      <table class="tool-ontology-table">
+        <thead><tr><th>类型</th><th>名称</th><th>用途</th><th>领域</th><th>访问方式</th><th>验证状态</th><th>资源链接</th></tr></thead>
+        <tbody id="tool-ontology-tbody"><tr><td class="tool-ontology-empty" colspan="7">正在加载…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="tool-ontology-pagination">
+      <button class="btn" id="tool-ontology-prev" type="button" onclick="changeToolOntologyPage(-1)">上一页</button>
+      <span id="tool-ontology-page">—</span>
+      <button class="btn" id="tool-ontology-next" type="button" onclick="changeToolOntologyPage(1)">下一页</button>
+    </div>
+  </div>
+</div>
 
 <!-- 资源利用总览：619 条原表资源的分类、接入等级、能力域与规划 MCP。 -->
 <div class="overlay" id="resource-util-overlay">
@@ -1103,6 +1186,158 @@ async function searchUtilityResources(){
       results.map(r=>`<tr><td>${r.resource_name}</td><td>${r.domain_code}</td><td>${r.integration_grade}</td><td>${(r.function_description||'').slice(0,50)}</td></tr>`).join('')+
       '</tbody></table><div class="util-note">相关性建议不是事实证据；调用可行性需进一步诊断。</div>';
   }catch(err){box.textContent='检索失败：'+err.message;}
+}
+const TOOL_ONTOLOGY_PAGE_SIZE=50;
+let toolOntologyOffset=0;
+let toolOntologyTotal=0;
+function showToolOntology(){
+  document.getElementById("tool-ontology-overlay").classList.add("show");
+  loadToolOntology(true);
+}
+function hideToolOntology(){
+  document.getElementById("tool-ontology-overlay").classList.remove("show");
+}
+function toolOntologyStatusLabel(status){
+  return ({
+    candidate_unverified:"待验证",
+    verified_callable:"已验证可调用",
+    verified_installable:"已验证可安装",
+    needs_adapter:"需要适配",
+    guidance_only:"仅方法指导",
+    data_only:"仅数据资源",
+    unavailable:"暂不可用",
+  })[status] || status || "未知";
+}
+function toolOntologyTypeLabel(type){
+  return ({
+    Resource:"资源",
+    Tool:"工具",
+    Skill:"技能",
+    API:"API",
+    MCPServer:"MCP 服务",
+    Dataset:"数据集",
+    Model:"模型",
+    Workflow:"工作流",
+    Package:"软件包",
+    Repository:"代码仓库",
+  })[type] || type || "未知";
+}
+function appendOntologyCell(row,text,className=""){
+  const cell=document.createElement("td");
+  cell.textContent=text || "—";
+  if(className) cell.className=className;
+  row.appendChild(cell);
+  return cell;
+}
+async function loadToolOntology(reset=false){
+  const tbody=document.getElementById("tool-ontology-tbody");
+  const count=document.getElementById("tool-ontology-count");
+  const page=document.getElementById("tool-ontology-page");
+  const previous=document.getElementById("tool-ontology-prev");
+  const next=document.getElementById("tool-ontology-next");
+  if(reset) toolOntologyOffset=0;
+  tbody.replaceChildren();
+  const loading=document.createElement("tr");
+  const loadingCell=appendOntologyCell(loading,"正在加载本体目录…","tool-ontology-empty");
+  loadingCell.colSpan=7;
+  tbody.appendChild(loading);
+  count.textContent="正在读取本体目录…";
+  try{
+    const params=new URLSearchParams({
+      q:document.getElementById("tool-ontology-query").value.trim(),
+      domain:document.getElementById("tool-ontology-domain").value,
+      status:document.getElementById("tool-ontology-status").value,
+      limit:String(TOOL_ONTOLOGY_PAGE_SIZE),
+      offset:String(toolOntologyOffset),
+    });
+    const payload=await requestMcpGateway(`/api/tool-ontology?${params.toString()}`);
+    if(!payload.ok) throw new Error(payload.error || "本体目录请求失败");
+    toolOntologyTotal=Number(payload.total_count) || 0;
+    const domainSelect=document.getElementById("tool-ontology-domain");
+    const selectedDomain=domainSelect.value;
+    const options=[["","全部领域"],...(payload.domain_options || []).map(name=>[name,name])];
+    domainSelect.replaceChildren();
+    options.forEach(([value,label])=>{
+      const option=document.createElement("option");
+      option.value=value;
+      option.textContent=label;
+      domainSelect.appendChild(option);
+    });
+    domainSelect.value=selectedDomain;
+    tbody.replaceChildren();
+    const resources=Array.isArray(payload.resources) ? payload.resources : [];
+    if(!resources.length){
+      const empty=document.createElement("tr");
+      const cell=appendOntologyCell(empty,"没有符合条件的资源条目。","tool-ontology-empty");
+      cell.colSpan=7;
+      tbody.appendChild(empty);
+    }
+    resources.forEach(resource=>{
+      const row=document.createElement("tr");
+      appendOntologyCell(row,toolOntologyTypeLabel(resource.entity_type));
+      appendOntologyCell(row,resource.name,"tool-ontology-name");
+      appendOntologyCell(row,resource.purpose,"tool-ontology-purpose");
+      appendOntologyCell(row,(resource.domains || []).join("、"));
+      appendOntologyCell(row,resource.access_method || "未注明");
+      const statusCell=appendOntologyCell(row,toolOntologyStatusLabel(resource.validation_status));
+      statusCell.replaceChildren();
+      const badge=document.createElement("span");
+      badge.className="tool-ontology-status";
+      if(resource.validation_status==="verified_callable" || resource.validation_status==="verified_installable"){
+        badge.classList.add("verified");
+      }else if(resource.validation_status==="unavailable"){
+        badge.classList.add("unavailable");
+      }
+      badge.textContent=toolOntologyStatusLabel(resource.validation_status);
+      statusCell.appendChild(badge);
+      const linkCell=document.createElement("td");
+      const resourceUrl=resource.official_url || resource.github_url;
+      if(resourceUrl){
+        try{
+          const url=new URL(resourceUrl);
+          if(url.protocol==="https:"){
+            const link=document.createElement("a");
+            link.className="tool-ontology-url";
+            link.href=url.href;
+            link.target="_blank";
+            link.rel="noopener noreferrer";
+            link.textContent=url.hostname;
+            linkCell.appendChild(link);
+          }else{
+            linkCell.textContent="—";
+          }
+        }catch(error){
+          linkCell.textContent="链接格式异常";
+        }
+      }else{
+        linkCell.textContent="—";
+      }
+      row.appendChild(linkCell);
+      tbody.appendChild(row);
+    });
+    const from=toolOntologyTotal ? toolOntologyOffset+1 : 0;
+    const to=Math.min(toolOntologyOffset+resources.length,toolOntologyTotal);
+    count.textContent=`本体共纳入 ${toolOntologyTotal} 项；当前显示 ${from}–${to} 项。条目登记不代表可调用。`;
+    page.textContent=toolOntologyTotal
+      ? `${Math.floor(toolOntologyOffset/TOOL_ONTOLOGY_PAGE_SIZE)+1} / ${Math.ceil(toolOntologyTotal/TOOL_ONTOLOGY_PAGE_SIZE)} 页`
+      : "0 页";
+    previous.disabled=toolOntologyOffset===0;
+    next.disabled=toolOntologyOffset+TOOL_ONTOLOGY_PAGE_SIZE>=toolOntologyTotal;
+  }catch(error){
+    tbody.replaceChildren();
+    const failed=document.createElement("tr");
+    const cell=appendOntologyCell(failed,`读取失败：${error.message}`,"tool-ontology-empty");
+    cell.colSpan=7;
+    tbody.appendChild(failed);
+    count.textContent="工具清单暂时不可用。";
+    page.textContent="—";
+    previous.disabled=true;
+    next.disabled=true;
+  }
+}
+function changeToolOntologyPage(direction){
+  toolOntologyOffset=Math.max(0,toolOntologyOffset+direction*TOOL_ONTOLOGY_PAGE_SIZE);
+  loadToolOntology(false);
 }
 function setCockpitSync(label,error=false){
   const status=document.getElementById("cockpit-sync");
@@ -1688,6 +1923,108 @@ async function refreshOllamaStatus(){
     setQwenConnectionStatus("无法连接本地助手","error",`${error.message}\n${gatewayAccessHint(error)}`);
   }
 }
+/* ================= 助手输出 Markdown 渲染 ================= */
+function escapeMarkdownHtml(value){
+  return String(value == null ? "" : value).replace(/[&<>"']/g,char=>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[char]);
+}
+function renderMarkdownInline(escaped){
+  const placeholders=[];
+  let out=escaped.replace(/`([^`\n]+)`/g,(_,code)=>{
+    placeholders.push(`<code class="md-code">${code}</code>`);
+    return `\u0000${placeholders.length-1}\u0000`;
+  });
+  out=out.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    (_match,label,url)=>`<a class="md-link" href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+  out=out.replace(/\*\*([^*\n]+)\*\*/g,"<strong>$1</strong>")
+         .replace(/__([^_\n]+)__/g,"<strong>$1</strong>")
+         .replace(/~~([^~\n]+)~~/g,"<del>$1</del>")
+         .replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>")
+         .replace(/(^|[^_])_([^_\n]+)_/g,"$1<em>$2</em>")
+         .replace(/\n/g,"<br>");
+  return out.replace(/\u0000(\d+)\u0000/g,(_match,index)=>placeholders[Number(index)] || "");
+}
+function renderMarkdown(source){
+  const text=String(source == null ? "" : source).replace(/\r\n?/g,"\n");
+  if(!text.trim()) return "";
+  const lines=text.split("\n");
+  const html=[];
+  let index=0,inCode=false,codeLang="",codeLines=[],listType=null;
+  const closeList=()=>{ if(listType){ html.push(`</${listType}>`); listType=null; } };
+  const flushCode=()=>{
+    html.push(`<pre class="md-pre"><code${codeLang?` class="language-${escapeMarkdownHtml(codeLang)}"`:""}>${escapeMarkdownHtml(codeLines.join("\n"))}</code></pre>`);
+    inCode=false;codeLang="";codeLines=[];
+  };
+  const tableCells=line=>line.replace(/^\s*\|/,"").replace(/\|\s*$/,"").split("|").map(cell=>cell.trim());
+  const isTableRow=line=>/^\s*\|.*\|\s*$/.test(line);
+  const isTableDivider=line=>isTableRow(line) && /^\s*\|[\s:|-]+\|\s*$/.test(line) && line.includes("-");
+  while(index<lines.length){
+    const line=lines[index];
+    const fence=line.match(/^\s*```\s*([\w+-]*)\s*$/);
+    if(fence){
+      if(inCode) flushCode();
+      else{ closeList(); inCode=true; codeLang=fence[1]||""; codeLines=[]; }
+      index++;continue;
+    }
+    if(inCode){ codeLines.push(line); index++; continue; }
+    if(!line.trim()){ closeList(); index++; continue; }
+    if(isTableRow(line) && index+1<lines.length && isTableDivider(lines[index+1])){
+      closeList();
+      const head=tableCells(line),body=[];
+      index+=2;
+      while(index<lines.length && isTableRow(lines[index])){ body.push(tableCells(lines[index])); index++; }
+      const parts=['<table class="md-table"><thead><tr>'];
+      head.forEach(cell=>parts.push(`<th>${renderMarkdownInline(escapeMarkdownHtml(cell))}</th>`));
+      parts.push("</tr></thead><tbody>");
+      body.forEach(row=>{
+        parts.push("<tr>");
+        head.forEach((_,col)=>parts.push(`<td>${renderMarkdownInline(escapeMarkdownHtml(row[col] || ""))}</td>`));
+        parts.push("</tr>");
+      });
+      parts.push("</tbody></table>");
+      html.push(parts.join(""));
+      continue;
+    }
+    const heading=line.match(/^(#{1,6})\s+(.*)$/);
+    if(heading){
+      closeList();
+      const level=Math.min(heading[1].length+1,6);
+      html.push(`<h${level} class="md-h">${renderMarkdownInline(escapeMarkdownHtml(heading[2]))}</h${level}>`);
+      index++;continue;
+    }
+    const quote=line.match(/^\s*>\s?(.*)$/);
+    if(quote){
+      closeList();
+      html.push(`<blockquote class="md-quote">${renderMarkdownInline(escapeMarkdownHtml(quote[1]))}</blockquote>`);
+      index++;continue;
+    }
+    if(/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)){
+      closeList(); html.push('<hr class="md-hr">'); index++; continue;
+    }
+    const unordered=line.match(/^\s*[-*+]\s+(.*)$/);
+    const ordered=line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if(unordered || ordered){
+      const type=unordered ? "ul" : "ol";
+      if(listType!==type){ closeList(); html.push(`<${type} class="md-list">`); listType=type; }
+      const content=(unordered || ordered)[1];
+      html.push(`<li>${renderMarkdownInline(escapeMarkdownHtml(content))}</li>`);
+      index++;continue;
+    }
+    closeList();
+    const paragraph=[line]; index++;
+    while(index<lines.length && lines[index].trim() &&
+          !/^\s*(```|#{1,6}\s|>\s?|[-*+]\s|\d+[.)]\s|\|)/.test(lines[index])){
+      paragraph.push(lines[index]); index++;
+    }
+    html.push(`<p class="md-p">${renderMarkdownInline(escapeMarkdownHtml(paragraph.join("\n")))}</p>`);
+  }
+  if(inCode) flushCode();
+  closeList();
+  return html.join("");
+}
+function setQwenMarkdown(textEl,text){
+  textEl.innerHTML=renderMarkdown(text);
+}
 function formatQwenClock(value){
   const date=value ? new Date(value) : new Date();
   if(Number.isNaN(date.getTime())) return "";
@@ -1719,7 +2056,8 @@ function appendQwenMessage(role,text,toolCalls=[],agentRuns=[],meta={}){
   message.className=`qwen-message ${role}`;
   const textEl=document.createElement("div");
   textEl.className="qwen-text";
-  textEl.textContent=text;
+  if(role==="assistant") setQwenMarkdown(textEl,text);
+  else textEl.textContent=text;
   let body=message;
   if(role==="assistant"){
     const avatar=document.createElement("div");
@@ -2060,7 +2398,16 @@ async function sendQwenMessage(){
   pollQwenProgress(requestId);
   let streamText="";
   let streamNode=null;
+  let streamRenderPending=false;
   const chat=document.getElementById("qwen-chat");
+  const scheduleStreamMarkdown=()=>{
+    if(streamRenderPending) return;
+    streamRenderPending=true;
+    requestAnimationFrame(()=>{
+      streamRenderPending=false;
+      if(streamNode && streamText) setQwenMarkdown(streamNode.textEl,streamText);
+    });
+  };
   const ensureStreamNode=()=>{
     if(streamNode) return streamNode;
     streamNode=appendQwenMessage("assistant","",[],[]);
@@ -2075,14 +2422,14 @@ async function sendQwenMessage(){
       onDelta(delta){
         qwenStreamingText=true;
         document.getElementById("qwen-progress").hidden=true;
-        const node=ensureStreamNode();
+        ensureStreamNode();
         streamText+=delta;
-        node.textEl.textContent=streamText;
+        scheduleStreamMarkdown();
         chat.scrollTop=chat.scrollHeight;
       },
       onReset(){
         streamText="";
-        if(streamNode) streamNode.textEl.textContent="";
+        if(streamNode) streamNode.textEl.innerHTML="";
       },
     });
     const answer=(result && result.answer) || streamText || "模型没有返回文本。";
