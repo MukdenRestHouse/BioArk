@@ -1,9 +1,35 @@
+import io
 import json
+import os
 import tempfile
 import unittest
 from unittest.mock import AsyncMock, patch
 
+from openpyxl import Workbook
+
 from mcp_servers import internet_research_server as internet
+
+_ARCHIVE_TEMP_DIR = None
+_ARCHIVE_ENV = None
+
+
+def setUpModule():
+    global _ARCHIVE_TEMP_DIR, _ARCHIVE_ENV
+    _ARCHIVE_TEMP_DIR = tempfile.TemporaryDirectory()
+    _ARCHIVE_ENV = patch.dict(
+        os.environ,
+        {
+            "GLOBALBRAIN_PRICE_ARCHIVE_DB": os.path.join(
+                _ARCHIVE_TEMP_DIR.name, "price_archive.db"
+            )
+        },
+    )
+    _ARCHIVE_ENV.start()
+
+
+def tearDownModule():
+    _ARCHIVE_ENV.stop()
+    _ARCHIVE_TEMP_DIR.cleanup()
 
 
 class FakeResponse:
@@ -75,6 +101,26 @@ def _tencent_payload(price="354.07", previous="349.08", change="4.99", percent="
     ]
     body = "~".join(fields)
     return 'v_usAAPL="' + body + '";'
+
+
+def _world_bank_workbook():
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Monthly Prices"
+    sheet.append(["World Bank Commodity Price Data (The Pink Sheet)"])
+    sheet.append(["monthly prices in nominal US dollars, 1960 to present"])
+    sheet.append(["(monthly series are available only in nominal US dollars)"])
+    sheet.append(["Updated on December 02, 2026"])
+    sheet.append(["Period", "Crude oil, average", "Copper", "Crude oil, Brent"])
+    sheet.append(["", "($/bbl)", "($/mt)", "($/bbl)"])
+    for index in range(240):
+        year = 2000 + index // 12
+        month = index % 12 + 1
+        sheet.append([f"{year}M{month:02d}", 20 + index * 0.1, 1500 + index * 2, 20 + index * 0.1])
+    output = io.BytesIO()
+    workbook.save(output)
+    workbook.close()
+    return output.getvalue()
 
 
 class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
@@ -634,6 +680,184 @@ class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValueError, "period must be"):
                 await internet.finance_history("AAPL", "100y")
         self.assertEqual(FakeClient.requests, [])
+
+    async def test_commodity_forecast_fetches_world_bank_series_and_reports_evidence(self):
+        page_url = internet.WORLD_BANK_COMMODITY_MARKETS_PAGE
+        workbook_url = (
+            "https://thedocs.worldbank.org/en/doc/example/related/"
+            "CMO-Historical-Data-Monthly.xlsx"
+        )
+        RoutingFakeClient.requests = []
+        RoutingFakeClient.routes = [
+            (
+                "www.worldbank.org/en/research",
+                FakeResponse(
+                    None,
+                    content=f'<a href="{workbook_url}">Monthly prices</a>'.encode(),
+                    url=page_url,
+                ),
+            ),
+            (
+                "thedocs.worldbank.org",
+                FakeResponse(None, content=_world_bank_workbook(), url=workbook_url),
+            ),
+        ]
+        with patch.object(internet.httpx, "AsyncClient", RoutingFakeClient):
+            payload = json.loads(
+                await internet.forecast_commodity_price("copper price next three months", 6)
+            )
+
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["commodity_series"], "Copper")
+        self.assertEqual(payload["unit"], "($/mt)")
+        self.assertEqual(payload["latest_observation"]["date"], "2019-12")
+        self.assertEqual(payload["source_url"], workbook_url)
+        self.assertEqual(payload["forecast"]["horizon"], 3)
+        self.assertIn("backtest", payload["forecast"])
+        self.assertIn("not a country-specific spot quote", payload["scope"])
+        self.assertEqual(len(RoutingFakeClient.requests), 2)
+
+    async def test_nad_price_uses_regional_catalog_quotes_without_requesting_missing_details(self):
+        china_search = (
+            '<a href="/compound/nad%2B">NAD+</a>'
+        )
+        us_search = (
+            '<a href="/compound/nad%2B">NAD+</a>'
+        )
+        china_product = (
+            "<html><body><h1>NAD+</h1><p>纯度: 99.47%</p>"
+            "<table><tr><td>10 mg</td><td>¥ 99</td><td>现货</td></tr>"
+            "<tr><td>1 g</td><td>¥ 543</td><td>现货</td></tr></table></body></html>"
+        )
+        us_product = (
+            "<html><body><h1>NAD+</h1><p>Purity: 99.47%</p>"
+            "<table><tr><td>500 mg</td><td>$41</td><td>In Stock</td></tr>"
+            "<tr><td>1 g</td><td>$48</td><td>In Stock</td></tr></table></body></html>"
+        )
+        RoutingFakeClient.requests = []
+        RoutingFakeClient.routes = [
+            (
+                "www.targetmol.cn/search",
+                FakeResponse(
+                    None,
+                    text=china_search,
+                    headers={"content-type": "text/html"},
+                    url="https://www.targetmol.cn/search?keyword=NAD%2B",
+                ),
+            ),
+            (
+                "www.targetmol.com/search",
+                FakeResponse(
+                    None,
+                    text=us_search,
+                    headers={"content-type": "text/html"},
+                    url="https://www.targetmol.com/search?keyword=NAD%2B",
+                ),
+            ),
+            (
+                "www.targetmol.cn/compound",
+                FakeResponse(
+                    None,
+                    text=china_product,
+                    headers={"content-type": "text/html"},
+                    url="https://www.targetmol.cn/compound/nad%2B",
+                ),
+            ),
+            (
+                "www.targetmol.com/compound",
+                FakeResponse(
+                    None,
+                    text=us_product,
+                    headers={"content-type": "text/html"},
+                    url="https://www.targetmol.com/compound/nad%2B",
+                ),
+            ),
+        ]
+        with patch.object(internet.httpx, "AsyncClient", RoutingFakeClient):
+            payload = json.loads(await internet.forecast_commodity_price("NAD+价格"))
+
+        self.assertEqual(payload["status"], "market_quote_survey")
+        self.assertEqual(payload["quote_count"], 4)
+        self.assertEqual(
+            {(item["region"], item["currency"]) for item in payload["quotes"]},
+            {("中国官网", "CNY"), ("美国/全球官网", "USD")},
+        )
+        self.assertEqual(
+            {(item["pack_size"], item["price"]) for item in payload["quotes"]},
+            {("10 mg", 99.0), ("1 g", 543.0), ("500 mg", 41.0), ("1 g", 48.0)},
+        )
+        self.assertTrue(all("99.47%" in item["grade"] for item in payload["quotes"]))
+
+        # The survey now keeps a per-milligram spread and an archived series.
+        usd = payload["current_quote_range"]["USD"]
+        self.assertAlmostEqual(usd["per_mg_min"], 0.048)
+        self.assertAlmostEqual(usd["per_mg_max"], 0.082)
+        cny = payload["current_quote_range"]["CNY"]
+        self.assertAlmostEqual(cny["per_mg_min"], 0.543)
+        self.assertAlmostEqual(cny["per_mg_max"], 9.9)
+        self.assertFalse(payload["forecast_ready"])
+        self.assertEqual(payload["archived_history"]["observation_days"], 1)
+        self.assertEqual(
+            payload["archived_history"]["forecast_status"], "insufficient_history"
+        )
+
+    def test_supplier_price_query_keeps_product_name_when_horizon_is_stated(self):
+        self.assertEqual(
+            internet._supplier_price_query("抑菌水未来1-3个月价格预测"), "抑菌水"
+        )
+        self.assertEqual(
+            internet._supplier_price_query("抑菌水未来三个月价格走势"), "抑菌水"
+        )
+        self.assertEqual(
+            internet._supplier_price_query("Bacteriostatic Water price for the next 3 months"),
+            "Bacteriostatic Water",
+        )
+
+    def test_commodity_horizon_parser_handles_english_and_chinese_future_periods(self):
+        self.assertEqual(internet._commodity_horizon_months("未来三个月铜价"), 3)
+        self.assertEqual(internet._commodity_horizon_months("next quarter copper forecast"), 3)
+        self.assertEqual(internet._commodity_horizon_months("for the next 2 years"), 24)
+        self.assertIsNone(internet._commodity_horizon_months("copper prices during the past three months"))
+
+    def test_commodity_matching_does_not_match_english_substrings(self):
+        self.assertIsNone(
+            internet._match_world_bank_commodity("NAD+ price", ["Rice, Thai 5%"])
+        )
+        self.assertEqual(
+            internet._match_world_bank_commodity("rice price", ["Rice, Thai 5%"]),
+            "Rice, Thai 5%",
+        )
+
+    async def test_commodity_forecast_clarifies_generic_product_and_discovers_local_gaps(self):
+        page_url = internet.WORLD_BANK_COMMODITY_MARKETS_PAGE
+        workbook_url = (
+            "https://thedocs.worldbank.org/en/doc/example/related/"
+            "CMO-Historical-Data-Monthly.xlsx"
+        )
+        RoutingFakeClient.routes = [
+            (
+                "www.worldbank.org/en/research",
+                FakeResponse(
+                    None,
+                    content=f'<a href="{workbook_url}">Monthly prices</a>'.encode(),
+                    url=page_url,
+                ),
+            ),
+            (
+                "thedocs.worldbank.org",
+                FakeResponse(None, content=_world_bank_workbook(), url=workbook_url),
+            ),
+        ]
+        with patch.object(internet.httpx, "AsyncClient", RoutingFakeClient):
+            generic = json.loads(await internet.forecast_commodity_price("原料产品价格预测"))
+            local = json.loads(await internet.forecast_commodity_price("中国国内铜现货价格预测"))
+
+        self.assertEqual(generic["status"], "needs_clarification")
+        self.assertFalse(generic["discovery_required"])
+        self.assertEqual(local["status"], "source_gap")
+        self.assertTrue(local["discovery_required"])
+        self.assertIn("不能代表", local["error"])
+        self.assertIn("地区、等级和包装可以不提供", generic["message"])
 
     async def test_read_finance_page_uses_fixed_host_and_rejects_redirect(self):
         FakeClient.requests = []

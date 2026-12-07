@@ -201,7 +201,7 @@ class SyncBaseTests(OntologyTestCase):
 
         self.assertEqual(overview["entities_by_type"]["Industry"], 134)
         self.assertEqual(overview["entities_by_type"]["Resource"], 5)
-        self.assertEqual(overview["entities_by_type"]["Tool"], 14)
+        self.assertEqual(overview["entities_by_type"]["Tool"], 15)
         self.assertIn("SERVES", overview["relations_by_predicate"])
         self.assertIn("PART_OF", overview["relations_by_predicate"])
 

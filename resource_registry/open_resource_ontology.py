@@ -60,6 +60,18 @@ VALIDATION_STATUSES = {
     "unavailable",
     "candidate_unverified",
 }
+RESOURCE_ENTRY_TYPES = {
+    "Resource",
+    "Tool",
+    "Skill",
+    "API",
+    "MCPServer",
+    "Dataset",
+    "Model",
+    "Workflow",
+    "Package",
+    "Repository",
+}
 PRICING_MODELS = {
     "free_public",
     "free_registration",
@@ -594,44 +606,117 @@ def link_entities(payload: dict[str, Any]) -> dict[str, Any]:
     return {"subject_id": subject_id, "predicate": predicate, "object_id": object_id}
 
 
-def search_ontology(keyword: str = "", limit: int = 30) -> dict[str, Any]:
+def search_ontology(
+    keyword: str = "",
+    limit: int = 30,
+    offset: int = 0,
+    entity_type: str = "",
+    entity_types: tuple[str, ...] | list[str] = (),
+    domain: str = "",
+    validation_status: str = "",
+    sync_catalog: bool = True,
+) -> dict[str, Any]:
     if not isinstance(keyword, str) or len(keyword) > 300:
         raise ValueError("keyword must be a string no longer than 300 characters")
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
         raise ValueError("limit must be an integer between 1 and 100")
-    sync_existing_resource_catalog()
+    if not isinstance(offset, int) or isinstance(offset, bool) or not 0 <= offset <= 1000000:
+        raise ValueError("offset must be an integer between 0 and 1000000")
+    if entity_type and entity_type not in ENTITY_TYPES:
+        raise ValueError(f"entity_type must be one of: {', '.join(sorted(ENTITY_TYPES))}")
+    if not isinstance(entity_types, (tuple, list)) or any(
+        kind not in ENTITY_TYPES for kind in entity_types
+    ):
+        raise ValueError("entity_types must contain supported ontology entity types")
+    if entity_type and entity_types:
+        raise ValueError("Use either entity_type or entity_types, not both")
+    if not isinstance(domain, str) or len(domain) > 200:
+        raise ValueError("domain must be a string no longer than 200 characters")
+    if validation_status and validation_status not in VALIDATION_STATUSES:
+        raise ValueError(f"validation_status must be one of: {', '.join(sorted(VALIDATION_STATUSES))}")
+    if not isinstance(sync_catalog, bool):
+        raise ValueError("sync_catalog must be a boolean")
+    if sync_catalog:
+        sync_existing_resource_catalog()
     select_sql = """SELECT e.entity_id, e.entity_id AS resource_id, e.entity_type, e.name, e.purpose,
                            r.provider, r.official_url, r.github_url, r.domains_json, r.capabilities_json,
                            r.access_method, r.authentication, r.pricing_model, r.free_tier,
                            r.license, r.mcp_available, r.mcp_required, r.maintenance_status,
                            r.last_verified_at, r.verification_evidence_json, r.security_risk,
-                           r.confidence, COALESCE(r.validation_status, 'candidate_unverified') AS validation_status
-                    FROM resource_ontology_entities e
-                    LEFT JOIN open_resource_registry r ON r.resource_id = e.entity_id"""
+                           r.confidence, COALESCE(r.validation_status, 'candidate_unverified') AS validation_status"""
+    from_sql = """FROM resource_ontology_entities e
+                  LEFT JOIN open_resource_registry r ON r.resource_id = e.entity_id"""
+    search_conditions = []
+    search_params = []
     if keyword.strip():
-        fts_query = '"' + keyword.strip().replace('"', '""') + '"'
-        sql = (
-            select_sql
-            + """ JOIN resource_ontology_fts fts ON fts.rowid = e.rowid
-                 WHERE resource_ontology_fts MATCH ? ORDER BY e.name LIMIT ?"""
+        from_sql += " JOIN resource_ontology_fts fts ON fts.rowid = e.rowid"
+        search_conditions.append("resource_ontology_fts MATCH ?")
+        search_params.append('"' + keyword.strip().replace('"', '""') + '"')
+    base_conditions = []
+    base_params = []
+    if entity_type:
+        base_conditions.append("e.entity_type = ?")
+        base_params.append(entity_type)
+    elif entity_types:
+        placeholders = ",".join("?" for _ in entity_types)
+        base_conditions.append(f"e.entity_type IN ({placeholders})")
+        base_params.extend(entity_types)
+    if domain:
+        base_conditions.append(
+            """EXISTS (
+                   SELECT 1 FROM resource_ontology_relations relation
+                   JOIN resource_ontology_entities domain_entity
+                     ON domain_entity.entity_id = relation.object_id
+                   WHERE relation.subject_id = e.entity_id
+                     AND relation.predicate = 'BELONGS_TO'
+                     AND domain_entity.entity_type = 'Domain'
+                     AND domain_entity.name = ?
+               )"""
         )
-        params = [fts_query, limit]
-    else:
-        sql = select_sql + " ORDER BY e.name LIMIT ?"
-        params = [limit]
+        base_params.append(domain)
+    if validation_status:
+        base_conditions.append(
+            "COALESCE(r.validation_status, 'candidate_unverified') = ?"
+        )
+        base_params.append(validation_status)
+
+    def where_clause(conditions):
+        return " WHERE " + " AND ".join(conditions) if conditions else ""
+
+    conditions = search_conditions + base_conditions
     with connect() as conn:
-        rows = [dict(row) for row in conn.execute(sql, params).fetchall()]
-        if keyword.strip() and not rows:
+        total_count = conn.execute(
+            "SELECT COUNT(DISTINCT e.entity_id) " + from_sql + where_clause(conditions),
+            (*search_params, *base_params),
+        ).fetchone()[0]
+        query_conditions = conditions
+        query_params = [*search_params, *base_params]
+        if keyword.strip() and not total_count:
             pattern = f"%{keyword.strip()}%"
-            rows = [
-                dict(row)
-                for row in conn.execute(
-                    select_sql
-                    + """ WHERE e.name LIKE ? OR e.purpose LIKE ?
-                         ORDER BY e.name LIMIT ?""",
-                    (pattern, pattern, limit),
-                ).fetchall()
-            ]
+            query_conditions = ["(e.name LIKE ? OR e.purpose LIKE ?)", *base_conditions]
+            query_params = [pattern, pattern, *base_params]
+            total_count = conn.execute(
+                "SELECT COUNT(DISTINCT e.entity_id) " + from_sql + where_clause(query_conditions),
+                query_params,
+            ).fetchone()[0]
+        rows = [
+            dict(row)
+            for row in conn.execute(
+                select_sql
+                + " "
+                + from_sql
+                + where_clause(query_conditions)
+                + " ORDER BY e.name LIMIT ? OFFSET ?",
+                (*query_params, limit, offset),
+            ).fetchall()
+        ]
+        domain_options = [
+            row["name"]
+            for row in conn.execute(
+                """SELECT name FROM resource_ontology_entities
+                   WHERE entity_type = 'Domain' ORDER BY name"""
+            ).fetchall()
+        ]
         entity_ids = [row["entity_id"] for row in rows]
         if entity_ids:
             placeholders = ",".join("?" for _ in entity_ids)
@@ -658,7 +743,24 @@ def search_ontology(keyword: str = "", limit: int = 30) -> dict[str, Any]:
         if "mcp_available" in row:
             row["mcp_available"] = bool(row["mcp_available"])
             row["mcp_required"] = bool(row["mcp_required"])
-    return {"count": len(rows), "resources": rows, "relationships": relations}
+        row["domains"] = list(dict.fromkeys(row.get("domains", [])))
+    for relation in relations:
+        if relation["predicate"] == "BELONGS_TO" and relation["object_type"] == "Domain":
+            resource = next(
+                (item for item in rows if item["entity_id"] == relation["subject_id"]),
+                None,
+            )
+            if resource is not None and relation["object_name"] not in resource["domains"]:
+                resource["domains"].append(relation["object_name"])
+    return {
+        "count": len(rows),
+        "total_count": total_count,
+        "offset": offset,
+        "limit": limit,
+        "resources": rows,
+        "relationships": relations,
+        "domain_options": domain_options,
+    }
 
 
 def find_duplicate(name: str, official_url: str = "") -> dict[str, Any] | None:

@@ -132,6 +132,50 @@ class OpenResourceOntologyTests(unittest.TestCase):
         matches = ontology.search_ontology("tein records")["resources"]
         self.assertIn("Proteomics Catalog", [item["name"] for item in matches])
 
+    def test_search_supports_resource_type_domain_and_offset_without_resync(self):
+        ontology.sync_existing_resource_catalog()
+        for name, url in (
+            ("Alpha Tool", "https://alpha.example.org"),
+            ("Beta Tool", "https://beta.example.org"),
+        ):
+            ontology.register_resource(
+                {
+                    "resource_name": name,
+                    "purpose": "A searchable tool",
+                    "resource_type": "API",
+                    "domains": ["Test Domain"],
+                    "official_url": url,
+                }
+            )
+
+        first_page = ontology.search_ontology(
+            limit=1, entity_types=("Resource", "API"), sync_catalog=False
+        )
+        second_page = ontology.search_ontology(
+            limit=1,
+            offset=1,
+            entity_types=("Resource", "API"),
+            sync_catalog=False,
+        )
+        domain_results = ontology.search_ontology(
+            entity_types=("Resource", "API"),
+            domain="Test Domain",
+            sync_catalog=False,
+        )
+
+        self.assertEqual(first_page["total_count"], 3)
+        self.assertEqual(first_page["count"], 1)
+        self.assertEqual(second_page["offset"], 1)
+        self.assertNotEqual(
+            first_page["resources"][0]["entity_id"],
+            second_page["resources"][0]["entity_id"],
+        )
+        self.assertEqual(domain_results["total_count"], 2)
+        self.assertIn(
+            first_page["resources"][0]["entity_type"],
+            {"Resource", "API"},
+        )
+
     def test_registry_keeps_compact_ontology_separate_from_detailed_metadata(self):
         result = ontology.register_resource(
             {

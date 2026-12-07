@@ -79,6 +79,20 @@ class ListingResolutionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("smartbox.gtimg.cn", fetch.await_args.args[0])
         self.assertIn("%E8%8D%AF", fetch.await_args.args[0])
 
+    async def test_location_and_legal_company_prefixes_are_retried_without_autoguessing(self):
+        response = smartbox(("sz", "002001", "新和成", "xhcgf", "GP-A"))
+        with patch.object(
+            internet,
+            "_fetch_text",
+            new=AsyncMock(side_effect=['v_hint="N"', 'v_hint="N"', response]),
+        ) as fetch:
+            result = await internet._resolve_listing("浙江新和成股份有限公司")
+
+        self.assertEqual(result["status"], "resolved")
+        self.assertEqual(result["listing"]["symbol"], "002001.SZ")
+        self.assertEqual(result["match"], "normalized_name")
+        self.assertEqual(fetch.await_count, 3)
+
     async def test_partial_name_prefers_stock_over_index_and_skips_warrants(self):
         response = smartbox(
             ("sh", "000847", "腾讯济安", "txja", "ZS"),
@@ -134,6 +148,14 @@ class ListingResolutionTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result["status"], "unresolved")
         self.assertNotIn("listing", result)
+
+    async def test_typo_is_not_silently_mapped_to_a_different_company(self):
+        with patch.object(internet, "_fetch_text", new=AsyncMock(return_value='v_hint="N"')) as fetch:
+            result = await internet._resolve_listing("浙江新合成")
+
+        self.assertEqual(result["status"], "unresolved")
+        self.assertNotIn("listing", result)
+        self.assertEqual(fetch.await_count, 2)
 
     def test_secondary_listings_of_same_company_are_collapsed(self):
         candidates = [

@@ -2,8 +2,8 @@
 
 Flow for one capability gap:
 
-1. collect documentation URLs: catalogue resources already registered for the
-   capability, plus up to two free public APIs suggested by the local model;
+1. search public resource directories, then collect documentation URLs from
+   those results, registered catalogue resources, and local-model suggestions;
 2. read one documentation page;
 3. have the model write a declarative GET binding from that page;
 4. validate the binding, then really call it with its own example arguments;
@@ -85,6 +85,7 @@ SPEC_INSTRUCTION = (
 
 LlmJson = Callable[..., Awaitable[Any]]
 FetchPage = Callable[[str], Awaitable[str]]
+SearchSources = Callable[[str], Awaitable[Any]]
 
 
 def _now() -> datetime:
@@ -367,6 +368,7 @@ async def acquire(
     *,
     llm_json: LlmJson,
     fetch_page: FetchPage,
+    search_sources: SearchSources | None = None,
     progress: Callable[[str, str], None] | None = None,
 ) -> dict[str, Any]:
     """Try to connect one public API for a capability. Never raises for ordinary failures."""
@@ -379,17 +381,73 @@ async def acquire(
         return {"status": "failed", "detail": "未知能力"}
     skip = _recently_failed(capability_id)
     sources = [item for item in catalogue_sources(capability_id) if item["doc_url"] not in skip][:2]
+    discovered: list[dict[str, str]] = []
+    search_errors: list[str] = []
+    if search_sources is not None:
+        search_query = (
+            f"{capability['n']} {goal} free public API historical data documentation"
+        )[:300]
+        try:
+            search_result = _parse(await search_sources(search_query))
+            results = (
+                search_result.get("results", [])
+                if isinstance(search_result, dict)
+                else search_result
+            )
+            if isinstance(search_result, dict):
+                source_errors = search_result.get("errors", [])
+                if isinstance(source_errors, list):
+                    for item in source_errors:
+                        if isinstance(item, dict):
+                            search_errors.append(
+                                f"{item.get('source', 'public search')}: "
+                                f"{item.get('error', 'search failed')}"[:180]
+                            )
+            if isinstance(results, list):
+                for item in results:
+                    if not isinstance(item, dict):
+                        continue
+                    doc_url = _public_https(
+                        item.get("official_url") or item.get("doc_url") or item.get("url")
+                    )
+                    if not doc_url or doc_url in skip:
+                        continue
+                    discovered.append(
+                        {
+                            "name": str(item.get("resource_name") or item.get("name") or "")[:80],
+                            "doc_url": doc_url,
+                            "origin": "public_search",
+                        }
+                    )
+                    if len(discovered) >= 5:
+                        break
+        except Exception as exc:  # noqa: BLE001 - record search failure and retain other candidates
+            search_errors.append(f"{type(exc).__name__}: {exc}"[:180])
     try:
         suggested = await suggest_sources(capability, goal, llm_json)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - record suggestion failure and retain discovered sources
         suggested = []
-    seen = {item["doc_url"] for item in sources}
-    sources = [
-        *[item for item in suggested if item["doc_url"] not in skip and item["doc_url"] not in seen],
-        *sources,
-    ][:MAX_SOURCES_PER_ACQUISITION]
+        search_errors.append(f"model resource suggestion: {type(exc).__name__}: {exc}"[:180])
+    ordered = [
+        *discovered[:1],
+        *suggested[:1],
+        *sources[:1],
+        *discovered[1:],
+        *suggested[1:],
+        *sources[1:],
+    ]
+    unique_sources = []
+    seen = set()
+    for source in ordered:
+        if source["doc_url"] not in skip and source["doc_url"] not in seen:
+            unique_sources.append(source)
+            seen.add(source["doc_url"])
+    sources = unique_sources[:MAX_SOURCES_PER_ACQUISITION]
     if not sources:
-        return {"status": "failed", "detail": "没有找到可尝试的公开接口文档"}
+        detail = "没有找到可尝试的公开接口文档"
+        if search_errors:
+            detail += "；搜索失败：" + "；".join(search_errors)
+        return {"status": "failed", "detail": detail}
     details = []
     for source in sources:
         progress("正在接入新工具", f"阅读 {source['name'] or source['doc_url']} 的文档并验证调用")
@@ -401,4 +459,6 @@ async def acquire(
         if result["status"] == "verified":
             return result
         details.append(f"{source['name'] or source['doc_url']}：{result.get('detail')}")
+    if search_errors:
+        details.append("公开目录搜索错误：" + "；".join(search_errors))
     return {"status": "failed", "detail": "；".join(details)[:400]}

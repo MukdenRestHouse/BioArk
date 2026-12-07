@@ -1,6 +1,8 @@
+import asyncio
 import io
 import json
 import os
+import sys
 import tempfile
 import time
 import unittest
@@ -67,6 +69,95 @@ class GatewayTelemetryTests(unittest.TestCase):
         status, payload = handler.send_json.call_args.args
         self.assertEqual(status, web_gateway.HTTPStatus.OK)
         self.assertEqual(payload["task"]["task_id"], "task-123")
+
+    def test_internet_research_prompt_uses_defaults_for_unspecified_quote_details(self):
+        instruction = web_gateway.SPECIALIST_AGENTS["internet-research"]["instruction"]
+        self.assertIn("地区、等级或单位时不要先追问", instruction)
+        self.assertIn("只有连具体产品名称都没有时，才询问产品名", instruction)
+
+
+class GatewayRuntimeEnvironmentTests(unittest.TestCase):
+    """The gateway must run under an interpreter that can import the MCP client.
+
+    A gateway started with a system/conda Python that lacks ``mcp`` disables
+    every tool call, which previously surfaced as invented "dependencies not
+    installed" refusals instead of a startup error.
+    """
+
+    def test_health_payload_reports_python_runtime(self):
+        payload = web_gateway.health_payload()
+        self.assertEqual(payload["api_version"], web_gateway.GATEWAY_API_VERSION)
+        self.assertEqual(payload["python_executable"], sys.executable)
+        self.assertIsInstance(payload["python_has_mcp"], bool)
+        self.assertIn("venv_python", payload)
+        self.assertIn("uses_project_venv", payload)
+
+    def test_expand_prefers_project_venv_python(self):
+        server_python = r"C:\proj\.venv\Scripts\python.exe"
+        with patch.object(web_gateway, "_server_python", return_value=server_python):
+            expanded = web_gateway._expand(
+                "{python} -m mcp_servers.registry_server --root {project_root}"
+            )
+        self.assertEqual(
+            expanded,
+            f"{server_python} -m mcp_servers.registry_server --root {web_gateway.PROJECT_ROOT}",
+        )
+
+    def test_missing_mcp_error_names_running_interpreter(self):
+        server = {
+            "id": "internet-research",
+            "name": "互联网研究 MCP",
+            "command": "python",
+            "args": [],
+            "cwd": ".",
+        }
+        with patch.dict(sys.modules, {"mcp": None}):
+            with self.assertRaises(RuntimeError) as context:
+                asyncio.run(web_gateway.mcp_list_tools(server))
+        message = str(context.exception)
+        self.assertIn(sys.executable, message)
+        self.assertIn("start_dashboard.bat", message)
+
+    def test_relaunch_uses_project_venv_when_mcp_is_missing(self):
+        fake_venv = r"C:\fake\.venv\Scripts\python.exe"
+        clean_env = {
+            key: value
+            for key, value in os.environ.items()
+            if key != "GLOBALBRAIN_VENV_REEXEC"
+        }
+        with (
+            patch.object(web_gateway, "_mcp_available", return_value=False),
+            patch.object(web_gateway, "_venv_python", return_value=fake_venv),
+            patch.object(web_gateway.os, "execve") as execve,
+            patch.dict(os.environ, clean_env, clear=True),
+        ):
+            web_gateway._relaunch_with_project_venv()
+
+        execve.assert_called_once()
+        args, _kwargs = execve.call_args
+        self.assertEqual(args[0], fake_venv)
+        self.assertEqual(args[1][:4], [fake_venv, "-u", "-m", "web_gateway"])
+        self.assertEqual(args[2]["GLOBALBRAIN_VENV_REEXEC"], "1")
+
+    def test_relaunch_is_skipped_when_mcp_is_available(self):
+        with (
+            patch.object(web_gateway, "_mcp_available", return_value=True),
+            patch.object(web_gateway.os, "execve") as execve,
+        ):
+            web_gateway._relaunch_with_project_venv()
+        execve.assert_not_called()
+
+    def test_relaunch_does_not_loop_after_marker_is_set(self):
+        fake_venv = r"C:\fake\.venv\Scripts\python.exe"
+        with (
+            patch.object(web_gateway, "_mcp_available", return_value=False),
+            patch.object(web_gateway, "_venv_python", return_value=fake_venv),
+            patch.object(web_gateway.os, "execve") as execve,
+            patch.dict(os.environ, {"GLOBALBRAIN_VENV_REEXEC": "1"}),
+        ):
+            web_gateway._relaunch_with_project_venv()
+        execve.assert_not_called()
+
 
 class AnswerEvidenceTests(unittest.IsolatedAsyncioTestCase):
     async def test_chat_result_includes_actual_sources_and_basis(self):

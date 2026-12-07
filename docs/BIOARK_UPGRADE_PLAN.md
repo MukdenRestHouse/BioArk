@@ -461,3 +461,67 @@ causal_edge(edge_id PK, cause_var, effect_var, relation, evidence_type, method,
 - 自动生成并发布 MCP 服务。
 - 迁移到 PostgreSQL 和图存储。
 - 带评测集的 Agent 自我改进。
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Ark 现在依靠“规划 → 找工具 → 调用 → 校验 → 汇总”解决复杂问题。
+
+## 这一轮实际改了什么
+
+**1. 通用任务引擎（`task_engine.py`，新增）**
+
+- 每个问题先由本地 `qwen3.5:9b` 规划：直接回答，或最多 4 步，每步只填一个受控能力 id；系统会把“当前已有工具”的能力标出来给模型看。
+- 模型只在代码给出的候选绑定里选一个并填参数，不能凭空发明接口；参数按名称从前一步结果继承，目标 ID 歧义时自动换备选值重试，缺必填参数时提示示例值。
+- 调用结果做错误/空值检查后进入下一步；汇总只允许用工具返回的数字，自动附工具与来源，答案里出现工具数据之外的小数或百分比会附 warning。
+- 规划的步骤全部失败或引擎异常时，回退到原来的主 Agent 链路，不会整轮报错。
+
+**2. 调用绑定（`resource_registry/bindings.py` + `ontology/seed/`）**
+
+- `mcp_tool`（14 个内置工具）与声明式 `http_get`（只读 GET：地址、路径、查询参数、结果路径）。8 个 HTTP 绑定已用真实请求验证：UniProt、ChEMBL 靶点/活性、PubChem、openFDA 不良事件/审批、Ensembl、UN Comtrade。
+- 只允许公网 https，禁止 IP、凭据、非 443 端口、`..`；不安装、不执行任何生成的代码。
+- 只有真实调用成功才标 `verified`；自动生成的绑定连续失败 3 次停用。新库里的种子绑定先是 `draft`，首次真实调用后才转 `verified`。
+
+**3. 缺工具自动接入（`resource_registry/acquisition.py`，新增）**
+
+- 能力没有可用工具时：读已登记资源的官方文档 + 模型提议的 API 文档页，由 9B 写 `http_get` 规格 → 结构校验 → 接口主机必须出现在文档中 → 用示例参数真实调用并返回非空 JSON → 才登记。失败来源 7 天内不再重试，每个任务最多接入 1 次。
+
+**4. 本体、自动更新与驾驶舱（`ontology_base.py`、`ontology_updater.py`）**
+
+- 行业本体来自 GB/T 4754-2017（20 门类、97 大类，共 134 节点）、74 个能力、42 个模块；资源按确定性规则挂到能力/行业。
+- 每日刷新 GitHub 信号、按质量规则发现新资源、从世界银行发现驾驶舱指标；有数据库 1024 MB、磁盘剩余 40 GB、累计 5000 条等硬上限。
+- 驾驶舱图层和指标改由 `/api/cockpit-config` 下发，新指标自动出现并带“新”标记。
+
+**5. 清理与文档**
+
+- 删除了旧的 `stock_forecast_flow.py` 和网关里的 `_stock_forecast_chat`，股票预测成为绑定表里的普通工具。
+- README 第 2.9 节改写为通用引擎说明，版本号统一到 API v10、测试数 248；`start_dashboard.bat` 的版本检查同步为 v10。
+
+## 验证结果
+
+- `python -m unittest discover -s tests -q`：**248 个测试全部通过**（8.9 秒）。
+- 网关冒烟（8798 端口、副本库）：`/api/health` 返回 `api_version: 10`；`/api/ontology/status` 含 `overview/update/bindings`；`/api/ontology/search?task=肝素价格` 正确命中“大宗商品与原料价格”能力；`/api/cockpit-config` 正常下发图层指标。验证后已停止进程。
+- 此前的真实问答验证：EGFR 问题自动走 ChEMBL 靶点→活性两步并给出 IC50；股价问题由规划器选中 `forecast_stock`；“什么是 mRNA 疫苗”直接回答不调工具。
+
+## 仍然存在的真实局限
+
+- **自动接入成功率不高**：9B 写出的规格结构通常正确、语义常错，验证能拦住错误，但补不上缺口。实测 IMF 文档 403、FAO 重定向过多，所以肝素这类大宗商品价格能力目前仍是缺口——答案会明确写“缺少可调用工具”，不编数。
+
+- **Comtrade 需要 hs_code**，模型不会凭空给出，贸易类问题往往停在参数缺失。
+
+- **GitHub 未配 token 时每小时仅 60 次**（同 IP 共享），建议设置 `GITHUB_TOKEN`，否则信号刷新会经常被限流。
+
+  

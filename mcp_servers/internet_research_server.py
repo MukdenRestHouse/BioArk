@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import html
 import ipaddress
+import io
 import json
 import os
 import re
@@ -19,7 +20,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
 from mcp.server.fastmcp import FastMCP
@@ -38,6 +39,8 @@ GITHUB_REPOSITORY_SEARCH_API = "https://api.github.com/search/repositories"
 GITLAB_PROJECT_SEARCH_API = "https://gitlab.com/api/v4/projects"
 HUGGINGFACE_MODEL_SEARCH_API = "https://huggingface.co/api/models"
 ZENODO_RECORD_SEARCH_API = "https://zenodo.org/api/records"
+WORLD_BANK_COMMODITY_MARKETS_PAGE = "https://www.worldbank.org/en/research/commodity-markets"
+WORLD_BANK_MAX_WORKBOOK_BYTES = 10 * 1024 * 1024
 YAHOO_FINANCE_CHART_API = "https://query1.finance.yahoo.com/v8/finance/chart"
 YAHOO_FINANCE_SEARCH_API = "https://query1.finance.yahoo.com/v1/finance/search"
 GOOGLE_FINANCE_QUOTE_URL = "https://www.google.com/finance/quote/{symbol}"
@@ -49,6 +52,13 @@ EASTMONEY_NEWS_SEARCH_API = "https://search-api-web.eastmoney.com/search/jsonp"
 FORECAST_HISTORY_BARS = 800
 MAX_FORECAST_HORIZON_DAYS = 250
 _CJK = re.compile(r"[㐀-鿿]")
+STOCK_LOCATION_PREFIX = re.compile(
+    r"^(?:中国|北京市?|天津市?|上海市?|重庆市?|河北省?|山西省?|内蒙古自治区?|辽宁省?|吉林省?|"
+    r"黑龙江省?|江苏省?|浙江省?|安徽省?|福建省?|江西省?|山东省?|河南省?|湖北省?|湖南省?|"
+    r"广东省?|广西壮族自治区?|海南省?|四川省?|贵州省?|云南省?|西藏自治区?|陕西省?|甘肃省?|"
+    r"青海省?|宁夏回族自治区?|新疆维吾尔自治区?|香港特别行政区?|澳门特别行政区?)"
+)
+STOCK_LEGAL_SUFFIX = re.compile(r"(?:股份有限公司|有限责任公司|有限公司|股份公司|集团公司|集团)$")
 SINA_US_QUOTE_API = "https://hq.sinajs.cn/list=gb_{code}"
 FINANCE_USER_AGENT = "BioArk-Research/1.0 (read-only market snapshot; contact: bioark-local)"
 SEC_COMPANY_TICKERS_API = "https://www.sec.gov/files/company_tickers.json"
@@ -60,12 +70,502 @@ SEC_USER_AGENT = os.getenv(
 )
 SEC_MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 _SEC_TICKER_INDEX: dict[str, dict[str, Any]] | None = None
+WORLD_BANK_COMMODITY_ALIASES = {
+    "Crude oil, average": ("原油", "原油均价", "crude oil", "oil"),
+    "Crude oil, Brent": ("布伦特", "brent"),
+    "Crude oil, Dubai": ("迪拜原油", "dubai crude"),
+    "Crude oil, WTI": ("西德州", "wti"),
+    "Natural gas, US": ("天然气", "natural gas", "美国天然气", "us natural gas"),
+    "Natural gas, Europe": ("欧洲天然气", "europe natural gas"),
+    "Liquefied natural gas, Japan": ("日本液化天然气", "japan lng"),
+    "Coal, Australian": ("澳大利亚煤", "澳煤", "australian coal"),
+    "Copper": ("铜", "copper"),
+    "Aluminum": ("铝", "aluminium", "aluminum"),
+    "Nickel": ("镍", "nickel"),
+    "Zinc": ("锌", "zinc"),
+    "Lead": ("铅", "lead"),
+    "Tin": ("锡", "tin"),
+    "Iron ore": ("铁矿石", "iron ore"),
+    "Gold": ("黄金", "金价", "gold"),
+    "Silver": ("白银", "银价", "silver"),
+    "Cocoa": ("可可", "cocoa"),
+    "Coffee, Arabica": ("阿拉比卡咖啡", "arabica"),
+    "Coffee, Robusta": ("罗布斯塔咖啡", "robusta"),
+    "Wheat, U.S. HRW": ("小麦", "wheat"),
+    "Maize": ("玉米", "maize", "corn"),
+    "Soybeans": ("大豆", "soybean"),
+    "Rice, Thai 5%": ("泰国大米", "rice"),
+    "Sugar, World": ("原糖", "国际糖", "sugar"),
+    "Cotton, A Index": ("棉花", "cotton"),
+    "Rubber, TSR20": ("天然橡胶", "橡胶", "rubber"),
+    "Urea": ("尿素", "urea"),
+    "DAP": ("磷酸二铵", "dap"),
+    "Palm oil": ("棕榈油", "palm oil"),
+}
+COMMODITY_SUBJECT_CUES = re.compile(
+    r"原油|石油|汽油|柴油|煤|天然气|lng|铜|铝|镍|锌|铅|锡|铁矿|钢|黄金|白银|"
+    r"钴|锂|稀土|咖啡|可可|小麦|玉米|大豆|水稻|大米|生猪|猪肉|棉花|橡胶|尿素|"
+    r"磷酸|化肥|棕榈油|糖|commodity|commodities|crude oil|natural gas|iron ore|"
+    r"copper|alumin(?:um|ium)|nickel|zinc|lead|tin|steel|gold|silver|cobalt|lithium|"
+    r"rare earth|coffee|cocoa|wheat|corn|maize|soybeans?|rice|pork|cotton|rubber|"
+    r"urea|dap|palm oil|sugar",
+    re.IGNORECASE,
+)
+LOCAL_COMMODITY_MARKET_CUES = re.compile(
+    r"中国|国内|现货|报价|采购|人民币|华东|华南|华北|上海|山东|china|spot|local",
+    re.IGNORECASE,
+)
 
 
 def _query(value: str) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > 300:
         raise ValueError("query must contain 1–300 characters")
     return value.strip()
+
+
+def _normalized_label(value: str) -> str:
+    return re.sub(r"[^a-z0-9\u3400-\u9fff]", "", value.casefold())
+
+
+def _contains_label(query: str, label: str) -> bool:
+    if re.search(r"[a-z]", label, re.IGNORECASE):
+        query_words = re.findall(r"[a-z0-9]+", query.casefold())
+        label_words = re.findall(r"[a-z0-9]+", label.casefold())
+        width = len(label_words)
+        return bool(
+            width
+            and any(
+                query_words[index : index + width] == label_words
+                for index in range(len(query_words) - width + 1)
+            )
+        )
+    return _normalized_label(label) in _normalized_label(query)
+
+
+def _world_bank_host(url: str, expected_host: str) -> bool:
+    parsed = urlsplit(url)
+    return (
+        parsed.scheme == "https"
+        and parsed.hostname == expected_host
+        and parsed.username is None
+        and parsed.password is None
+        and parsed.port in (None, 443)
+    )
+
+
+def _world_bank_monthly_workbook_url(page_html: str) -> str:
+    match = re.search(
+        r"""href=["']([^"']*CMO-Historical-Data-Monthly\.xlsx(?:\?[^"']*)?)["']""",
+        page_html,
+        re.IGNORECASE,
+    )
+    if not match:
+        raise RuntimeError("World Bank commodity page did not expose a monthly workbook")
+    url = urljoin(WORLD_BANK_COMMODITY_MARKETS_PAGE, html.unescape(match.group(1)))
+    if not _world_bank_host(url, "thedocs.worldbank.org"):
+        raise RuntimeError("World Bank monthly workbook link used an unexpected host")
+    return url
+
+
+def _parse_world_bank_monthly_workbook(content: bytes) -> dict[str, Any]:
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    try:
+        if "Monthly Prices" not in workbook.sheetnames:
+            raise RuntimeError("World Bank workbook has no Monthly Prices sheet")
+        rows = workbook["Monthly Prices"].iter_rows(values_only=True)
+        materialized = list(rows)
+    finally:
+        workbook.close()
+
+    header_index = next(
+        (
+            index
+            for index, row in enumerate(materialized)
+            if any(str(value or "").strip() == "Crude oil, average" for value in row)
+        ),
+        None,
+    )
+    if header_index is None or header_index + 2 >= len(materialized):
+        raise RuntimeError("World Bank workbook has an unexpected monthly price layout")
+
+    headers = materialized[header_index]
+    units = materialized[header_index + 1]
+    columns = [
+        (index, str(name).strip(), str(units[index] or "").strip() if index < len(units) else "")
+        for index, name in enumerate(headers)
+        if index > 0 and isinstance(name, str) and name.strip()
+    ]
+    series: dict[str, dict[str, Any]] = {
+        name: {"unit": unit, "observations": []} for _, name, unit in columns
+    }
+    for row in materialized[header_index + 2 :]:
+        if not row or not isinstance(row[0], str):
+            continue
+        match = re.fullmatch(r"(\d{4})M(0[1-9]|1[0-2])", row[0].strip())
+        if not match:
+            continue
+        date = f"{match.group(1)}-{match.group(2)}"
+        for index, name, _unit in columns:
+            if index >= len(row):
+                continue
+            value = _to_float(row[index])
+            if value is not None and value > 0:
+                series[name]["observations"].append({"date": date, "value": value})
+    return {
+        "updated_on": next(
+            (
+                str(row[0]).replace("Updated on ", "").strip()
+                for row in materialized[:header_index]
+                if isinstance(row[0], str) and row[0].startswith("Updated on ")
+            ),
+            None,
+        ),
+        "series": series,
+    }
+
+
+async def _fetch_world_bank_monthly_workbook() -> tuple[dict[str, Any], str]:
+    headers = {"User-Agent": "BioArk-Research/1.0 (read-only commodity data)"}
+    async with httpx.AsyncClient(
+        timeout=TIMEOUT,
+        follow_redirects=True,
+        max_redirects=4,
+        headers=headers,
+    ) as client:
+        page_response = await client.get(WORLD_BANK_COMMODITY_MARKETS_PAGE)
+        page_response.raise_for_status()
+        if not _world_bank_host(str(page_response.url), "www.worldbank.org"):
+            raise RuntimeError("World Bank commodity page redirected to an unexpected host")
+        if len(page_response.content) > 2 * 1024 * 1024:
+            raise RuntimeError("World Bank commodity page exceeded the 2 MiB limit")
+        workbook_url = _world_bank_monthly_workbook_url(page_response.text)
+
+        workbook_response = await client.get(workbook_url)
+        workbook_response.raise_for_status()
+        if not _world_bank_host(str(workbook_response.url), "thedocs.worldbank.org"):
+            raise RuntimeError("World Bank workbook redirected to an unexpected host")
+        if len(workbook_response.content) > WORLD_BANK_MAX_WORKBOOK_BYTES:
+            raise RuntimeError("World Bank commodity workbook exceeded the 10 MiB limit")
+        if not workbook_response.content.startswith(b"PK"):
+            raise RuntimeError("World Bank monthly price download was not an XLSX workbook")
+    return _parse_world_bank_monthly_workbook(workbook_response.content), workbook_url
+
+
+def _match_world_bank_commodity(query: str, series_names: list[str]) -> str | None:
+    normalized_query = _normalized_label(query)
+    normalized_names = {_normalized_label(name): name for name in series_names}
+    for name in series_names:
+        normalized_name = _normalized_label(name)
+        if (
+            len(normalized_name) >= 4
+            and (
+                _contains_label(query, name)
+                if re.search(r"[a-z]", name, re.IGNORECASE)
+                else normalized_name in normalized_query
+            )
+        ):
+            return name
+
+    specific_aliases = (
+        ("布伦特", "Crude oil, Brent"),
+        ("brent", "Crude oil, Brent"),
+        ("西德州", "Crude oil, WTI"),
+        ("wti", "Crude oil, WTI"),
+        ("迪拜原油", "Crude oil, Dubai"),
+        ("dubai crude", "Crude oil, Dubai"),
+    )
+    for alias, name in specific_aliases:
+        if _contains_label(query, alias) and name in series_names:
+            return name
+
+    aliases = sorted(
+        (
+            (alias, name)
+            for name, items in WORLD_BANK_COMMODITY_ALIASES.items()
+            for alias in items
+        ),
+        key=lambda item: len(_normalized_label(item[0])),
+        reverse=True,
+    )
+    for alias, name in aliases:
+        if name in series_names and _contains_label(query, alias):
+            return name
+    exact = normalized_names.get(normalized_query)
+    if exact:
+        return exact
+    return None
+
+
+_PRICE_QUERY_NOISE = re.compile(
+    # Time horizons first: "未来1-3个月", "未来三个月", "最近/下个月", "next 3 months".
+    # The old `未来.{0,8}` swallowed product-name characters such as "价格预".
+    r"(?:未来|接下来|今后|下个?|今年|明年|最近)?\s*"
+    r"[0-9一二两三四五六七八九十]+\s*(?:[-~至到]\s*[0-9一二两三四五六七八九十]+\s*)?"
+    r"个?\s*(?:天|周|星期|个月|月|季度|年)(?:内|后)?|"
+    r"\b(?:next|coming|following|past|last)\s+\d+\s*(?:days?|weeks?|months?|quarters?|years?)\b|"
+    r"\b\d+\s*(?:days?|weeks?|months?|quarters?|years?)\b|"
+    r"未来|接下来|今后|明年|最近|下个?月|下个?季度|"
+    r"原材料|原料|大宗商品|商品|产品|价格|价位|报价|定价|采购|现货|"
+    r"预测|预估|走势|趋势|多少钱|多少|参考|最新|地区|地点|规格|等级|纯度|单位|"
+    r"中国|国内|美国|欧洲|英国|日本|"
+    r"\b(?:china|chinese|usa|us|europe|uk|japan|price|pricing|quote|quotation|cost|"
+    r"forecast|outlook|spot|commodity|commodities|grade|purity|region|country|"
+    r"supplier|vendor|for|the|of|in|a|an|and)\b",
+    re.IGNORECASE,
+)
+_PRICE_PACK_RE = re.compile(
+    r"(?i)(\d+(?:\.\d+)?\s*(?:mg|g|kg))\s+"
+    r"(US\s*\$|USD|CNY|RMB|[$¥￥])\s*([\d,]+(?:\.\d+)?)"
+)
+
+
+def _supplier_price_query(query: str) -> str:
+    cleaned = _PRICE_QUERY_NOISE.sub(" ", query)
+    return re.sub(r"[\s，,、；;:：?？！。()（）]+", " ", cleaned).strip()
+
+
+def _has_specific_price_subject(query: str) -> bool:
+    cleaned = _supplier_price_query(query)
+    words = re.findall(r"[a-z][a-z0-9+.-]{1,}", cleaned.casefold())
+    if words:
+        return True
+    return bool(re.search(r"[\u3400-\u9fff]{2,}", cleaned))
+
+
+def _targetmol_links(markup: str, search_url: str, product_query: str) -> list[tuple[str, str]]:
+    query_tokens = [
+        _normalized_label(token)
+        for token in re.findall(r"[a-z0-9+.-]+|[\u3400-\u9fff]{2,}", product_query.casefold())
+    ]
+    query_tokens = [token for token in query_tokens if len(token) >= 2]
+    query_is_nad = any(token in {"nad", "nad+"} for token in query_tokens)
+    candidates = []
+    seen = set()
+    pattern = re.compile(
+        r"""(?is)<a\b[^>]*?\bhref\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a\s*>"""
+    )
+    for href, body in pattern.findall(markup):
+        if "/compound/" not in href:
+            continue
+        title = _plain_text(body)
+        normalized_title = _normalized_label(title)
+        if not title or not any(token in normalized_title for token in query_tokens):
+            continue
+        if query_is_nad and re.search(r"\bNAD(?:H|P)\b", title, re.IGNORECASE):
+            continue
+        url = urljoin(search_url, html.unescape(href))
+        if url not in seen:
+            seen.add(url)
+            candidates.append((title[:180], url))
+    return candidates[:2]
+
+
+async def _targetmol_region_prices(
+    product_query: str, region: str, domain: str, currency: str
+) -> tuple[list[dict[str, Any]], str | None]:
+    search_url = f"https://{domain}/search?keyword={quote(product_query, safe='')}"
+    try:
+        async with httpx.AsyncClient(
+            timeout=20.0,
+            follow_redirects=True,
+            max_redirects=5,
+            headers={"User-Agent": "BioArk-Research/1.0 (public catalog price lookup)"},
+        ) as client:
+            search_response = await client.get(search_url)
+            search_response.raise_for_status()
+            search_final_url = str(getattr(search_response, "url", search_url))
+            _public_https_url(search_final_url)
+            if urlsplit(search_final_url).hostname != domain:
+                raise ValueError("TargetMol search redirected outside its regional catalog")
+            if len(search_response.content) > 2 * 1024 * 1024:
+                raise RuntimeError("TargetMol search page exceeded the 2 MiB limit")
+            markup = search_response.text
+            products = _targetmol_links(markup, search_final_url, product_query)
+            if not products:
+                return [], None
+
+            quotes = []
+            for title, product_url in products:
+                product_url = _public_https_url(product_url)
+                if urlsplit(product_url).hostname != domain:
+                    continue
+                response = await client.get(product_url)
+                response.raise_for_status()
+                final_url = str(getattr(response, "url", product_url))
+                _public_https_url(final_url)
+                if urlsplit(final_url).hostname != domain:
+                    continue
+                if len(response.content) > MAX_PAGE_BYTES:
+                    continue
+                page = response.text
+                text = _plain_text(page)
+                purity_match = re.search(
+                    r"(?:purity|纯度)\s*[:：]?\s*([\d.]+\s*%)", text, re.IGNORECASE
+                )
+                purity = re.sub(r"\s+", "", purity_match.group(1)) if purity_match else None
+                grade = (
+                    "分析标准品"
+                    if re.search(r"\bstandard\b|标准品", title, re.IGNORECASE)
+                    else "科研试剂"
+                )
+                if purity:
+                    grade += f"；页面标示纯度 {purity}"
+                quote_count_before_product = len(quotes)
+                for row in re.findall(r"(?is)<tr\b[^>]*>(.*?)</tr\s*>", page):
+                    cells = [
+                        _plain_text(cell)
+                        for cell in re.findall(r"(?is)<t[dh]\b[^>]*>(.*?)</t[dh]\s*>", row)
+                    ]
+                    row_text = " ".join(cells)
+                    size_match = re.search(r"\b\d+(?:\.\d+)?\s*(?:mg|g|kg)\b", row_text, re.I)
+                    price_match = _PRICE_PACK_RE.search(row_text)
+                    if size_match and price_match:
+                        quotes.append(
+                            {
+                                "product": title,
+                                "region": region,
+                                "grade": grade,
+                                "pack_size": re.sub(r"\s+", " ", size_match.group(0)),
+                                "price": float(price_match.group(3).replace(",", "")),
+                                "currency": currency,
+                                "availability": (
+                                    "有现货标记"
+                                    if re.search(r"in stock|现货", row_text, re.IGNORECASE)
+                                    else "页面未标明"
+                                ),
+                                "vendor": "TargetMol",
+                                "source_url": final_url,
+                            }
+                        )
+                if len(quotes) == quote_count_before_product:
+                    for match in _PRICE_PACK_RE.finditer(text):
+                        quotes.append(
+                            {
+                                "product": title,
+                                "region": region,
+                                "grade": grade,
+                                "pack_size": re.sub(r"\s+", " ", match.group(1)),
+                                "price": float(match.group(3).replace(",", "")),
+                                "currency": currency,
+                                "availability": (
+                                    "页面标示有现货"
+                                    if re.search(r"in stock|现货", text, re.IGNORECASE)
+                                    else "页面未标明"
+                                ),
+                                "vendor": "TargetMol",
+                                "source_url": final_url,
+                            }
+                        )
+            return quotes[:8], None
+    except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+        return [], f"{region}目录查询失败：{type(exc).__name__}"
+
+
+async def _supplier_price_survey(query: str) -> dict[str, Any]:
+    product_query = _supplier_price_query(query) or query
+    outcomes = await asyncio.gather(
+        _targetmol_region_prices(product_query, "中国官网", "www.targetmol.cn", "CNY"),
+        _targetmol_region_prices(product_query, "美国/全球官网", "www.targetmol.com", "USD"),
+    )
+    quotes = [quote for regional_quotes, _ in outcomes for quote in regional_quotes]
+    errors = [error for _, error in outcomes if error]
+
+    archive: dict[str, Any] | None = None
+    archive_error: str | None = None
+    quote_spread: dict[str, Any] = {}
+    try:
+        from resource_registry import price_archive
+
+        price_archive.record_quotes(product_query, quotes)
+        archive = price_archive.series(product_query)
+        quote_spread = price_archive.quote_range(quotes)
+    except Exception as exc:  # the survey must still return quotes if the archive is unavailable
+        archive_error = f"价格归档不可用：{type(exc).__name__}"
+
+    forecast_ready = bool(archive and archive.get("forecast_status") == "ok")
+    if quotes:
+        message = "已按公开目录展示的地区、等级和包装整理参考价；不是批量采购成交价。"
+        if archive and not forecast_ready:
+            message += (
+                "当前只有目录快照、没有可回测的历史序列，因此不能给出统计预测；"
+                "本次观测已归档，对同一产品的后续查询会累积序列。"
+            )
+    else:
+        message = (
+            "已查询可访问的中美公开科研试剂目录，但未找到可读取的公开标价；"
+            "未把缺少地区、等级或包装当作停止条件，也未编造价格。"
+        )
+    return {
+        "status": "market_quote_survey",
+        "product_query": product_query,
+        "regions_checked": ["中国官网", "美国/全球官网"],
+        "quotes": quotes,
+        "quote_count": len(quotes),
+        "current_quote_range": quote_spread,
+        "archived_history": archive,
+        "forecast_ready": forecast_ready,
+        "archive_error": archive_error,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "message": message,
+        "limitations": (
+            "仅代表目录页面公开的科研用途商品和包装报价，不代表药用/食品级认证、"
+            "批量成交价、税费、运费或用户所在地的到岸价。请按页面链接核对实时库存和报价。"
+        ),
+        "source_errors": errors,
+    }
+
+
+def _commodity_horizon_months(query: str) -> int | None:
+    number_words = {
+        "a": 1,
+        "an": 1,
+        "one": 1,
+        "two": 2,
+        "three": 3,
+        "four": 4,
+        "five": 5,
+        "six": 6,
+        "seven": 7,
+        "eight": 8,
+        "nine": 9,
+        "ten": 10,
+        "eleven": 11,
+        "twelve": 12,
+    }
+
+    def amount(value: str) -> int:
+        if value.isdigit():
+            return int(value)
+        if value in number_words:
+            return number_words[value]
+        if value in {"两", "二"}:
+            return 2
+        chinese_digits = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
+                          "六": 6, "七": 7, "八": 8, "九": 9}
+        if "十" in value:
+            tens, _, ones = value.partition("十")
+            return (chinese_digits.get(tens, 1) if tens else 1) * 10 + chinese_digits.get(ones, 0)
+        return chinese_digits.get(value, 0)
+
+    future = r"(?:for\s+)?(?:the\s+)?(?:next|coming|following|未来(?:的)?|接下来|今后|下个|下一个)"
+    quantity = r"(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[一二两三四五六七八九十]+)"
+    text = query.casefold()
+    match = re.search(rf"{future}\s*{quantity}\s*(?:个)?\s*(months?|月)", text)
+    if match:
+        return amount(match.group(1))
+    match = re.search(rf"{future}\s*{quantity}\s*(?:个)?\s*(quarters?|季度)", text)
+    if match:
+        return amount(match.group(1)) * 3
+    match = re.search(rf"{future}\s*{quantity}\s*(years?|年)", text)
+    if match:
+        return amount(match.group(1)) * 12
+    if re.search(rf"{future}\s*(?:quarter|季度)", text):
+        return 3
+    if re.search(rf"{future}\s*(?:year|年)", text):
+        return 12
+    return None
 
 
 def _limit(value: int) -> int:
@@ -1745,6 +2245,21 @@ def _public_listing(listing: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _listing_search_queries(query: str) -> list[str]:
+    """Keep the original name first, then retry without common location/legal prefixes."""
+    variants = [query]
+    without_location = STOCK_LOCATION_PREFIX.sub("", query, count=1).strip()
+    if len(without_location) >= 2 and without_location != query:
+        variants.append(without_location)
+        without_location_suffix = STOCK_LEGAL_SUFFIX.sub("", without_location).strip()
+        if len(without_location_suffix) >= 2 and without_location_suffix != without_location:
+            variants.append(without_location_suffix)
+    without_suffix = STOCK_LEGAL_SUFFIX.sub("", query).strip()
+    if len(without_suffix) >= 2 and without_suffix != query:
+        variants.append(without_suffix)
+    return list(dict.fromkeys(variants))
+
+
 async def _resolve_listing(query: str) -> dict[str, Any]:
     """Map a company name, Chinese name or ticker to one exchange listing.
 
@@ -1771,8 +2286,15 @@ async def _resolve_listing(query: str) -> dict[str, Any]:
             pass
         return {"status": "resolved", "listing": direct, "match": "code", "alternatives": [], "source": source}
 
-    candidates = await _tencent_search_listings(query)
+    search_query = query
+    candidates = await _tencent_search_listings(search_query)
+    if not candidates:
+        for search_query in _listing_search_queries(query)[1:]:
+            candidates = await _tencent_search_listings(search_query)
+            if candidates:
+                break
     folded = query.casefold()
+    search_folded = search_query.casefold()
     if re.fullmatch(r"[A-Za-z][A-Za-z0-9\-]{0,9}(\.[A-Za-z]{1,3})?", query):
         ticker = query.split(".")[0].upper()
         for listing in candidates:
@@ -1837,11 +2359,11 @@ async def _resolve_listing(query: str) -> dict[str, Any]:
 
     def score(position: int, listing: dict[str, Any]) -> float:
         name = (listing["name"] or "").casefold()
-        if name == folded:
+        if name == search_folded:
             relevance = 100
-        elif name.startswith(folded):
+        elif name.startswith(search_folded):
             relevance = 40
-        elif folded in name:
+        elif search_folded in name:
             relevance = 20
         else:
             relevance = 0
@@ -1856,11 +2378,15 @@ async def _resolve_listing(query: str) -> dict[str, Any]:
         enumerate(candidates), key=lambda item: score(item[0], item[1]), reverse=True
     )
     chosen = ranked[0][1]
-    exact = (chosen["name"] or "").casefold() == folded
+    exact = (chosen["name"] or "").casefold() == search_folded
     return {
         "status": "resolved",
         "listing": chosen,
-        "match": "exact_name" if exact else "best_guess",
+        "match": (
+            "exact_name"
+            if exact and search_query == query
+            else "normalized_name" if exact else "best_guess"
+        ),
         "alternatives": [_public_listing(item) for _, item in ranked[1:5]],
         "source": source,
     }
@@ -2252,6 +2778,136 @@ async def forecast_stock(company_or_symbol: str, horizon_days: int = 20) -> str:
     """
     payload = await _forecast_stock_data(company_or_symbol, horizon_days)
     return json.dumps(payload, ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+async def forecast_commodity_price(query: str, horizon_months: int = 6) -> str:
+    """Fetch a World Bank benchmark forecast or compare public catalog prices.
+
+    Common commodities use the World Bank Pink Sheet. For a named material not
+    in that benchmark, compare currently listed China and US/global research
+    catalog prices when public package and grade data are available. Missing
+    location or grade is not a reason to stop; generic requests still need a
+    product name.
+    """
+    query = _query(query)
+    if (
+        not isinstance(horizon_months, int)
+        or isinstance(horizon_months, bool)
+        or not 1 <= horizon_months <= 24
+    ):
+        raise ValueError("horizon_months must be an integer between 1 and 24")
+    requested_horizon = _commodity_horizon_months(query)
+    if requested_horizon is not None:
+        horizon_months = requested_horizon
+        if not 1 <= horizon_months <= 24:
+            raise ValueError("The requested forecast horizon must be between 1 and 24 months")
+
+    if not COMMODITY_SUBJECT_CUES.search(query):
+        if not _has_specific_price_subject(query):
+            return json.dumps(
+                {
+                    "status": "needs_clarification",
+                    "query": query,
+                    "message": (
+                        "目前只缺具体产品名称。地区、等级和包装可以不提供；"
+                        "系统会自动对比中国及美国/全球可访问目录中的公开报价。"
+                    ),
+                    "discovery_required": False,
+                },
+                ensure_ascii=False,
+            )
+        return json.dumps(await _supplier_price_survey(query), ensure_ascii=False, indent=2)
+
+    workbook, workbook_url = await _fetch_world_bank_monthly_workbook()
+    series = workbook["series"]
+    names = list(series)
+    matched_name = _match_world_bank_commodity(query, names)
+    if matched_name is None:
+        if not _has_specific_price_subject(query):
+            return json.dumps(
+                {
+                    "status": "needs_clarification",
+                    "query": query,
+                    "message": (
+                        "目前只缺具体产品名称。地区、等级和包装可以不提供；"
+                        "系统会自动对比中国及美国/全球可访问目录中的公开报价。"
+                    ),
+                    "discovery_required": False,
+                },
+                ensure_ascii=False,
+            )
+        return json.dumps(await _supplier_price_survey(query), ensure_ascii=False, indent=2)
+
+    if LOCAL_COMMODITY_MARKET_CUES.search(query):
+        return json.dumps(
+            {
+                "status": "source_gap",
+                "query": query,
+                "matched_world_bank_series": matched_name,
+                "error": (
+                    "当前可用的是国际月度基准价，不能代表用户指定地区的现货或成交价；"
+                    "需要发现并验证地区市场数据源。"
+                ),
+                "discovery_required": True,
+                "source_url": WORLD_BANK_COMMODITY_MARKETS_PAGE,
+            },
+            ensure_ascii=False,
+        )
+
+    observations = series[matched_name]["observations"]
+    values = [item["value"] for item in observations]
+    dates = [item["date"] for item in observations]
+    from resource_registry import forecasting
+
+    forecast = forecasting.forecast_series(
+        values,
+        horizon_months,
+        dates=dates,
+        min_history=120,
+        periods_per_year=12,
+    )
+    if forecast.get("status") != "ok":
+        return json.dumps(
+            {
+                "status": "source_gap",
+                "query": query,
+                "matched_world_bank_series": matched_name,
+                "error": forecast.get("message", "历史数据不足，未生成预测。"),
+                "discovery_required": True,
+                "observation_count": len(observations),
+                "source_url": workbook_url,
+            },
+            ensure_ascii=False,
+        )
+
+    return json.dumps(
+        {
+            "status": "ok",
+            "query": query,
+            "commodity_series": matched_name,
+            "unit": series[matched_name]["unit"],
+            "latest_observation": observations[-1],
+            "recent_history": observations[-24:],
+            "forecast": forecast,
+            "source": "World Bank Commodity Price Data (Pink Sheet)",
+            "source_url": workbook_url,
+            "source_page": WORLD_BANK_COMMODITY_MARKETS_PAGE,
+            "data_updated_on": workbook["updated_on"],
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "scope": (
+                "Monthly international reference prices in nominal US dollars. "
+                "This is not a country-specific spot quote, purchase offer, or futures settlement price."
+            ),
+            "limitations": (
+                "Forecasts are statistical scenarios based only on the supplied monthly history; "
+                "they do not account for a customer's product grade, location, contract terms, "
+                "tax, freight, inventory, or procurement costs. Use the rolling backtest and "
+                "uncertainty interval; do not treat as a guaranteed price."
+            ),
+        },
+        ensure_ascii=False,
+    )
 
 
 @mcp.tool()

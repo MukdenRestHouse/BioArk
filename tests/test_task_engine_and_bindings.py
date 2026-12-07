@@ -130,7 +130,7 @@ class BindingStoreTests(TemporaryRegistry):
         second = B.sync_seed_bindings()
 
         self.assertEqual(first, second)
-        self.assertEqual(first["builtin"], 14)
+        self.assertEqual(first["builtin"], 15)
         self.assertEqual(first["http_seed"], 8)
         summary = B.summary()
         expected = {
@@ -275,6 +275,51 @@ class PlanTests(unittest.TestCase):
         self.assertIsNone(task_engine.clean_plan("not json", self.ids))
         self.assertIsNone(task_engine.clean_plan({"direct_answer": False}, self.ids))
 
+    def test_commodity_price_requests_override_a_direct_answer_or_wrong_plan(self):
+        question = ["未来三个月的铜价走势如何？"]
+
+        self.assertTrue(task_engine.is_commodity_price_request(question))
+        self.assertEqual(
+            task_engine.ensure_commodity_price_step(question, []),
+            [{"capability": "cap.finance.commodity", "goal": question[-1]}],
+        )
+        self.assertEqual(
+            task_engine.ensure_commodity_price_step(
+                question,
+                [
+                    {"capability": "cap.ts.forecast", "goal": "再次执行时间序列预测"},
+                    {"capability": "cap.ts.backtest", "goal": "再次回测"},
+                    {"capability": "cap.bio.entity", "goal": "搜索相关实体"},
+                ],
+            ),
+            [
+                {"capability": "cap.finance.commodity", "goal": question[-1]},
+                {"capability": "cap.bio.entity", "goal": "搜索相关实体"},
+            ],
+        )
+
+    def test_stock_forecast_overrides_planner_steps_and_forces_forecast_tool(self):
+        question = "预测浙江新合成未来三个月的股价走势"
+        steps = task_engine.ensure_stock_forecast_step(
+            True,
+            [question],
+            [
+                {"capability": "cap.finance.market_data", "goal": "尝试猜测证券代码"},
+                {"capability": "cap.ai.llm_inference", "goal": "搜索公司信息"},
+            ],
+        )
+
+        self.assertEqual(
+            steps,
+            [
+                {
+                    "capability": "cap.finance.market_data",
+                    "goal": question,
+                    "tool": "forecast_stock",
+                }
+            ],
+        )
+
     def test_selection_schema_lists_binding_names_and_inputs(self):
         binding = {"name": "uniprot_search", "purpose": "p",
                    "inputs": [{"name": "query", "description": "d", "example": "EGFR", "required": True}]}
@@ -306,6 +351,19 @@ class PlanTests(unittest.TestCase):
         self.assertIsNotNone(task_engine.result_failure({"results": [], "count": 0}))
         self.assertEqual(task_engine.result_failure({"results": [{"a": 1}], "count": 1}), None)
         self.assertEqual(task_engine.result_failure([{"a": 1}]), None)
+        self.assertIn(
+            "需要发现",
+            task_engine.result_failure(
+                {"status": "source_gap", "discovery_required": True, "error": "地区报价缺失"}
+            ),
+        )
+        self.assertIsNone(task_engine.result_failure({"status": "needs_clarification"}))
+        self.assertIn(
+            "上市公司",
+            task_engine.result_failure(
+                {"status": "company_unresolved", "message": "没有找到与该名称或代码匹配的上市公司"}
+            ),
+        )
 
     def test_unsupported_numbers_checks_decimals_and_percentages(self):
         evidence = [{"value": 1469.13, "change": 0.153, "rsi": 58.8}]
@@ -425,6 +483,130 @@ class EngineTests(TemporaryRegistry):
         self.assertEqual(result["plan"][0]["status"], "gap")
         self.assertEqual(result["plan"][0]["acquisition"]["status"], "failed")
 
+    def test_failed_live_tool_searches_and_executes_newly_verified_binding(self):
+        calls = []
+
+        async def llm_json(system, user, schema, num_predict=400, purpose=""):
+            if purpose != "select":
+                return None
+            name = schema["properties"]["tool"]["enum"][0]
+            return {"tool": name, "arguments": {"query": "铜价"}}
+
+        async def llm_stream(messages, on_delta):
+            on_delta("完成。")
+            return "完成。"
+
+        async def call_http(binding, arguments):
+            calls.append(binding["name"])
+            if binding["name"] == self.binding["name"]:
+                return {"data": [], "source_url": ""}
+            return {"data": [{"price": 9200, "unit": "USD/ton"}], "source_url": "https://api.example.org"}
+
+        async def acquire(capability_id, goal, progress=None):
+            binding_id = B.save_binding(
+                kind="http_get",
+                name="public_commodity_price",
+                purpose="获取公开商品价格",
+                capabilities=[capability_id],
+                spec=SPEC,
+                inputs=[{"name": "query", "example": "copper"}],
+                origin="synthesized",
+                source_url="https://api.example.org/docs",
+                status="verified",
+            )
+            B.record_result(binding_id, True)
+            return {
+                "status": "verified",
+                "binding_id": binding_id,
+                "binding_name": "public_commodity_price",
+                "source_url": "https://api.example.org/docs",
+            }
+
+        result = asyncio.run(
+            task_engine.run_task(
+                "查询并预测铜价",
+                [{"capability": "cap.bio.entity", "goal": "查询铜价历史"}],
+                llm_json=llm_json,
+                llm_stream=llm_stream,
+                call_mcp=AsyncMock(),
+                call_http=call_http,
+                on_delta=lambda _text: None,
+                acquire=acquire,
+            )
+        )
+
+        self.assertEqual(calls, [self.binding["name"]] * task_engine.MAX_ATTEMPTS_PER_STEP + [
+            "public_commodity_price"
+        ])
+        self.assertEqual(result["plan"][0]["status"], "ok")
+        self.assertEqual(result["plan"][0]["tool"], "public_commodity_price")
+        self.assertTrue(result["plan"][0]["acquired"])
+        self.assertEqual(result["plan"][0]["acquisition"]["status"], "verified")
+
+    def test_unresolved_stock_stops_without_guessed_tools_or_resource_search(self):
+        B.save_binding(
+            kind="mcp_tool",
+            name="forecast_stock",
+            purpose="按公司名称或代码预测股票价格",
+            capabilities=["cap.finance.market_data"],
+            spec={"server": "internet-research", "tool": "forecast_stock"},
+            inputs=[
+                {"name": "company_or_symbol", "example": "公司名称"},
+                {"name": "horizon_days", "type": "integer", "default": 20},
+            ],
+            origin="builtin",
+        )
+        select_count = []
+        call_mcp = AsyncMock(
+            return_value={
+                "status": "company_unresolved",
+                "message": "没有找到与该名称或代码匹配的上市公司、指数或 ETF；未生成预测。",
+            }
+        )
+        call_http = AsyncMock()
+        acquire = AsyncMock(return_value={"status": "verified"})
+
+        async def llm_json(system, user, schema, num_predict=400, purpose=""):
+            select_count.append(purpose)
+            return {
+                "tool": "forecast_stock",
+                "arguments": {"company_or_symbol": "浙江新合成", "horizon_days": 63},
+            }
+
+        llm_stream = AsyncMock(return_value="不应调用模型生成失败结论")
+        result = asyncio.run(
+            task_engine.run_task(
+                "预测浙江新合成未来三个月的股价走势",
+                [
+                    {
+                        "capability": "cap.finance.market_data",
+                        "goal": "预测浙江新合成未来三个月的股价走势",
+                        "tool": "forecast_stock",
+                    },
+                    {"capability": "cap.ai.llm_inference", "goal": "补充基本面判断"},
+                ],
+                llm_json=llm_json,
+                llm_stream=llm_stream,
+                call_mcp=call_mcp,
+                call_http=call_http,
+                on_delta=lambda _text: None,
+                acquire=acquire,
+            )
+        )
+
+        self.assertEqual(len(result["plan"]), 1)
+        self.assertEqual(len(result["tool_calls"]), 1)
+        self.assertEqual(result["tool_calls"][0]["tool"], "forecast_stock")
+        self.assertFalse(result["tool_calls"][0]["success"])
+        self.assertEqual(result["plan"][0]["status"], "failed")
+        self.assertIn("请提供股票代码/交易所", result["answer"])
+        self.assertIn("不需要原料或商品信息", result["answer"])
+        self.assertIn("未生成股价预测", result["warning"])
+        call_mcp.assert_awaited_once()
+        call_http.assert_not_awaited()
+        acquire.assert_not_awaited()
+        llm_stream.assert_not_awaited()
+
     def test_ambiguous_identifiers_from_earlier_steps_are_tried_in_turn(self):
         search = B.save_binding(
             kind="http_get", name="lookup", purpose="按名称查出两个候选 ID",
@@ -515,7 +697,9 @@ class AcquisitionTests(TemporaryRegistry):
             **overrides,
         }
 
-    async def run_acquire(self, model_spec=None, doc=None, fetch=None, suggest=None):
+    async def run_acquire(
+        self, model_spec=None, doc=None, fetch=None, suggest=None, search_sources=None
+    ):
         async def llm_json(system, user, schema, num_predict=400, purpose=""):
             if purpose == "suggest_api":
                 return {"apis": suggest or []}
@@ -527,8 +711,41 @@ class AcquisitionTests(TemporaryRegistry):
             return doc if doc is not None else self.ASDOC
 
         return await acquisition.acquire(
-            "cap.finance.commodity", "生猪价格", llm_json=llm_json, fetch_page=fetch_page
+            "cap.finance.commodity",
+            "生猪价格",
+            llm_json=llm_json,
+            fetch_page=fetch_page,
+            search_sources=search_sources,
         )
+
+    def test_public_search_results_are_tried_before_model_and_catalogue_sources(self):
+        searched_queries = []
+
+        async def search_sources(query):
+            searched_queries.append(query)
+            return {
+                "results": [
+                    {
+                        "resource_name": "Public price API",
+                        "official_url": "https://api.example.org/docs",
+                    }
+                ]
+            }
+
+        async def fake_execute(binding, arguments):
+            return {"data": {"items": [{"price": 12.3}]}, "source_url": ""}
+
+        with patch.object(B, "execute_http", side_effect=fake_execute):
+            result = asyncio.run(
+                self.run_acquire(
+                    model_spec=self.spec(),
+                    search_sources=search_sources,
+                )
+            )
+
+        self.assertEqual(result["status"], "verified")
+        self.assertIn("生猪价格", searched_queries[0])
+        self.assertEqual(result["source_url"], "https://api.example.org/docs")
 
     def test_successful_acquisition_registers_a_verified_binding(self):
         async def fake_execute(binding, arguments):
