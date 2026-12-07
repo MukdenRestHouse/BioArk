@@ -49,7 +49,7 @@ CHAT_PROGRESS_LOCK = threading.Lock()
 MCP_TOOL_CACHE = {}
 MCP_TOOL_CACHE_LOCK = threading.Lock()
 GATEWAY_STARTED_AT = time.monotonic()
-GATEWAY_API_VERSION = 10
+GATEWAY_API_VERSION = 19
 WORLD_BANK_INDICATORS = {
     "IT.NET.USER.ZS": {
         "label": "互联网使用率",
@@ -192,7 +192,7 @@ SPECIALIST_AGENTS = {
     "internet-research": {
         "name": "互联网研究 Agent",
         "description": "超出当前资源目录、难以回答或需要最新网络信息的问题；含金融行情、财报与新闻",
-            "server_ids": ("internet-research", "resource-registry"),
+            "server_ids": ("internet-research", "resource-registry", "resource-expansion-agents"),
             "instruction": (
                 "你负责对超出当前资源目录或难以回答的问题进行互联网检索。"
                 "学术问题按需使用 Europe PMC、Crossref、OpenAlex 文献检索；"
@@ -204,13 +204,20 @@ SPECIALIST_AGENTS = {
                 "背景资料可用 Wikipedia，并可用受控的公开 HTTPS 页面读取补充。"
                 "只要用户询问个股、指数或 ETF 的未来走势、目标价或价格估计，调用 forecast_stock"
                 "（接受中英文名称或代码），它返回带回测的量化情景、区间、近期统计、新闻和来源；"
-                "其他数值序列（商品价格、指标）的外推使用 forecast_time_series。"
+                "商品价格优先调用 forecast_commodity_price：它从世界银行 Pink Sheet 获取真实月度基准价并提供回测；"
+                "只在已有数据结果包含所需历史数值时才用 forecast_time_series。"
+                "若商品不在 Pink Sheet 或用户要本地现货价，必须搜索公开资源候选并验证，"
+                "不能把国际基准价冒充本地报价。"
                 "需要行情、历史、财报、新闻的分项原始数据时使用 analyze_stock。"
                 "只要用户询问当前行情，必须调用 finance_quote；历史比较必须调用 finance_history。"
                 "不得凭模型记忆给出股价、目标价、方向、概率或伪造工具执行结果；"
                 "回答预测问题时只引用 forecast_stock 返回的数字，并说明日期、来源、回测误差和不确定性；"
                 "工具返回未跑赢随机游走基准时不得判断涨跌方向，只给区间；"
                 "工具未能返回预测时说明具体原因，不以一般知识替代预测依据。"
+                "原料/大宗商品价格预测或定价必须先检索实际价格序列："
+                "常见国际商品先用 forecast_commodity_price；不支持的商品或地区市场价必须调用"
+                "search_public_resources 查找候选源并核验官方文档和许可；"
+                "未经真实接口测试前，不得称候选源为已接入工具或引用其预测数据。"
                 "注意 DuckDuckGo Instant Answer 只覆盖部分问答，且不提供行情数据，"
                 "问股价时不要用 DuckDuckGo 代替 finance_quote；"
                 "非预测问题的工具失败可按降级规则给出有边界回答并标注未经实时核验。"
@@ -560,6 +567,15 @@ def _is_stock_forecast_request(messages):
         and STOCK_FORECAST_CUES.search(recent_context)
         and STOCK_CONTEXT_CUES.search(recent_context)
     )
+
+
+def _is_commodity_price_request(messages):
+    user_messages = [
+        item.get("content", "")
+        for item in messages
+        if isinstance(item, dict) and item.get("role") == "user"
+    ]
+    return task_engine.is_commodity_price_request(user_messages)
 
 
 # Phrases that indicate a specialist declined to answer instead of providing
@@ -1258,9 +1274,15 @@ async def ollama_chat(
     allowed_tool_keys = set(allowed_tools) if allowed_tools is not None else None
     _set_chat_progress(progress_id, "正在发现 MCP 工具", "检查已启用的 MCP 服务和工具")
     for domain_id, server in servers.items():
-        if allowed_domains is not None and domain_id not in allowed_domains:
+        domain_allowed = allowed_domains is None or domain_id in allowed_domains
+        # 因果登记是跨 Agent 的可选能力：即使当前 Agent 未列出该服务，也要把
+        # 这一个工具注入，否则模型没有调用入口，因果图永远拿不到真实记录。
+        causal_override = (
+            domain_id == "resource-expansion-agents" and not domain_allowed
+        )
+        if not domain_allowed and not causal_override:
             continue
-        if allowed_tool_keys is not None and not any(
+        if allowed_tool_keys is not None and not causal_override and not any(
             allowed_domain == domain_id for allowed_domain, _ in allowed_tool_keys
         ):
             continue
@@ -1276,7 +1298,13 @@ async def ollama_chat(
             continue
         prefix = "mcp_" + "".join(character if character.isalnum() else "_" for character in domain_id)
         for tool in tools:
-            if allowed_tool_keys is not None and (domain_id, tool["name"]) not in allowed_tool_keys:
+            if causal_override and tool["name"] != "register_causal_relationships":
+                continue
+            if (
+                not causal_override
+                and allowed_tool_keys is not None
+                and (domain_id, tool["name"]) not in allowed_tool_keys
+            ):
                 continue
             function_name = f"{prefix}__{tool['name']}"
             tool_index[function_name] = (domain_id, tool["name"])
@@ -1295,6 +1323,15 @@ async def ollama_chat(
             )
 
     if agent_id and len(ollama_tools) > MAX_AGENT_TOOLS:
+        # 轮询截断会按每个服务的顺序只取前几项；因果登记排在第 17 位，
+        # 必须显式保留，否则模型永远看不到这个工具。
+        pinned_names = {
+            name
+            for name in tool_index
+            if name.endswith("__register_causal_relationships")
+        }
+        pinned = [tool for tool in ollama_tools if tool["function"]["name"] in pinned_names]
+        pool = [tool for tool in ollama_tools if tool["function"]["name"] not in pinned_names]
         domain_order = (
             list(allowed_domains)
             if isinstance(allowed_domains, (tuple, list))
@@ -1303,27 +1340,28 @@ async def ollama_chat(
         tools_by_domain = {
             domain_id: [
                 tool
-                for tool in ollama_tools
+                for tool in pool
                 if tool_index[tool["function"]["name"]][0] == domain_id
             ]
             for domain_id in domain_order
         }
+        budget = max(0, MAX_AGENT_TOOLS - len(pinned))
         selected_tools = []
         index = 0
-        while len(selected_tools) < MAX_AGENT_TOOLS:
+        while len(selected_tools) < budget:
             added = False
             for domain_id in domain_order:
                 available = tools_by_domain.get(domain_id, [])
                 if index < len(available):
                     selected_tools.append(available[index])
                     added = True
-                    if len(selected_tools) == MAX_AGENT_TOOLS:
+                    if len(selected_tools) == budget:
                         break
             if not added:
                 break
             index += 1
-        ollama_tools = selected_tools
-        selected_names = {tool["function"]["name"] for tool in selected_tools}
+        ollama_tools = selected_tools + pinned
+        selected_names = {tool["function"]["name"] for tool in ollama_tools}
         tool_index = {
             function_name: target
             for function_name, target in tool_index.items()
@@ -1626,6 +1664,113 @@ def _engine_llm(client, status):
     return llm_json, llm_stream
 
 
+_CAUSAL_REQUEST_RE = re.compile(
+    r"因果|因果图|因果链|机制|影响因素|导致|归因|causal|\bcauses?\b|cause.?effect",
+    re.IGNORECASE,
+)
+
+
+def _wants_causal_analysis(text: str) -> bool:
+    return bool(_CAUSAL_REQUEST_RE.search(text or ""))
+
+
+async def _persist_task_causal_links(client, llm_json, question, result):
+    """Register evidence-backed causal links after an engine task finishes.
+
+    The task engine selects tools from its capability catalog, which has no entry
+    for causal registration, and this path gives the model no tool-calling
+    interface. A constrained JSON extraction step is therefore the only way to
+    turn the task's real source URLs into reviewable causal records.
+    """
+    task_id = execution_trace.current_task_id()
+    if not task_id:
+        return None
+    sources = execution_trace.get_task_sources(task_id)
+    literature_sources = [
+        item for item in sources
+        if item.get("source_tool") in ("search_europe_pmc", "search_crossref", "search_openalex")
+    ]
+    if not literature_sources:
+        print("[causal] no literature source URL in this task", flush=True)
+        return None
+    urls = list(dict.fromkeys(item["source_url"] for item in literature_sources))[:12]
+    schema = {
+        "type": "object",
+        "properties": {
+            "relationships": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "cause": {"type": "string"},
+                        "effect": {"type": "string"},
+                        "relation": {
+                            "type": "string",
+                            "enum": [
+                                "may_increase", "may_decrease", "may_cause",
+                                "associated_with", "may_prevent", "mediated_by",
+                                "uncertain",
+                            ],
+                        },
+                        "mechanism": {"type": "string"},
+                        "confounders": {"type": "array", "items": {"type": "string"}},
+                        "evidence": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {"source_url": {"type": "string"}},
+                                "required": ["source_url"],
+                            },
+                        },
+                    },
+                    "required": ["cause", "effect", "relation", "mechanism", "evidence"],
+                },
+            }
+        },
+        "required": ["relationships"],
+    }
+    system = (
+        "你是因果证据登记器。给定来源全部来自本轮真实检索的同行评议文献。"
+        "只根据这些来源和任务回答抽取因果关系，不得编造来源。"
+        "文献标题或摘要支持方向性关联时即可登记，允许定性判断，不要求具体效应量；"
+        "关联强度不确定时用 associated_with，不确定的方向用 uncertain。"
+        "每条证据的 source_url 必须来自给定列表。"
+        "study_design、evidence_grade、validation、confounder_control 无法判断时填 unknown。"
+        "relation 只能取 may_increase、may_decrease、may_cause、associated_with、"
+        "may_prevent、mediated_by、uncertain。"
+        "完全没有因果线索时才返回空 relationships。"
+    )
+    user = (
+        f"用户问题：{question}\n"
+        f"本轮回答摘要：\n{(result.get('answer') or '')[:1500]}\n"
+        "本轮工具真实返回的来源 URL：\n"
+        + "\n".join(f"- {url}" for url in urls)
+    )
+    payload = await llm_json(
+        system, user, schema, num_predict=1200, purpose="causal_registration"
+    )
+    if not isinstance(payload, dict):
+        print("[causal] structured extraction returned no JSON", flush=True)
+        return None
+    relationships = payload.get("relationships")
+    if not isinstance(relationships, list) or not relationships:
+        print("[causal] no evidence-backed relationship extracted", flush=True)
+        return None
+    try:
+        return await _call_mcp_value(
+            "resource-expansion-agents",
+            "register_causal_relationships",
+            {
+                "task_id": task_id,
+                "payload_json": json.dumps(
+                    {"relationships": relationships}, ensure_ascii=False
+                ),
+            },
+        )
+    except Exception as exc:  # noqa: BLE001 - 登记失败不能破坏主回答
+        return {"error": str(exc)}
+
+
 async def _tool_task_chat(messages, status, progress_id, emit_delta):
     """Plan with the ontology's capabilities and solve with registered or newly connected tools.
 
@@ -1652,8 +1797,18 @@ async def _tool_task_chat(messages, status, progress_id, emit_delta):
 
     async with httpx.AsyncClient(timeout=180, trust_env=False) as client:
         llm_json, llm_stream = _engine_llm(client, status)
-        progress("正在规划", "判断是否需要工具，并把任务拆成能力步骤")
-        steps = await task_engine.make_plan(user_texts, llm_json)
+        stock_forecast_request = _is_stock_forecast_request(messages)
+        if stock_forecast_request:
+            progress("正在规划", "股价预测固定使用历史行情预测工具，不根据模型猜测股票代码")
+            steps = task_engine.ensure_stock_forecast_step(
+                True, user_texts, None
+            )
+        else:
+            progress("正在规划", "判断是否需要工具，并把任务拆成能力步骤")
+            steps = await task_engine.make_plan(user_texts, llm_json)
+            steps = task_engine.ensure_commodity_price_step(user_texts, steps)
+            if _wants_causal_analysis(user_texts[-1]):
+                steps = task_engine.ensure_causal_literature_step(True, user_texts, steps)
         if not steps:
             return None
 
@@ -1663,9 +1818,21 @@ async def _tool_task_chat(messages, status, progress_id, emit_delta):
             )
             return value.get("text") if isinstance(value, dict) else ""
 
+        async def search_sources(query):
+            return await _call_mcp_value(
+                "internet-research",
+                "search_public_resources",
+                {"query": query, "source": "all", "limit": 5},
+            )
+
         async def acquire(capability_id, goal, progress=None):
             return await acquisition.acquire(
-                capability_id, goal, llm_json=llm_json, fetch_page=fetch_page, progress=progress
+                capability_id,
+                goal,
+                llm_json=llm_json,
+                fetch_page=fetch_page,
+                search_sources=search_sources,
+                progress=progress,
             )
 
         result = await task_engine.run_task(
@@ -1679,6 +1846,13 @@ async def _tool_task_chat(messages, status, progress_id, emit_delta):
             progress=progress,
             acquire=acquire,
         )
+        if _wants_causal_analysis(user_texts[-1]):
+            progress("正在登记因果关系", "只使用本轮工具真实返回的公开来源")
+            causal = await _persist_task_causal_links(
+                client, llm_json, user_texts[-1], result
+            )
+            if causal is not None:
+                result["causal_registration"] = causal
     result["model"] = status["model"]
     return result
 
@@ -1880,7 +2054,7 @@ async def _agent_orchestrated_chat_impl(messages, progress_id=None, on_event=Non
     )
     initial_agent_id = (
         "internet-research"
-        if _is_stock_forecast_request(messages)
+        if _is_stock_forecast_request(messages) or _is_commodity_price_request(messages)
         else _explicitly_named_agent(latest_user_message, agent_definitions)
     )
     master_instruction = (
@@ -2348,8 +2522,12 @@ async def _agent_orchestrated_chat_impl(messages, progress_id=None, on_event=Non
                             system_instruction_extra=(
                                 f"在 BioArk 系统中，你现在扮演{definition['name']}。{definition['instruction']}\n"
                                 f"本轮执行任务 ID：{execution_trace.current_task_id()}。\n"
-                                "因果关系记录规则：只有本轮工具结果中实际出现的公开来源 URL 才能作为证据；"
-                                "需要持久记录因果关系时调用 register_causal_relationships，"
+                                "因果关系是可选分析功能：用户明确要求因果分析、因果链、因果关系图、"
+                                "登记因果关系，或询问原因、机制、影响因素时，可调用 register_causal_relationships；"
+                                "普通问答默认不执行因果分析、不登记因果关系。"
+                                "只有本轮工具结果中确实出现公开 HTTPS 来源 URL 时才尝试登记，"
+                                "没有来源 URL 时不要调用该工具。"
+                                "登记时只有本轮工具结果中实际出现的公开来源 URL 才能作为证据；"
                                 "按来源提供研究设计、证据等级、验证状态和混杂控制分类。"
                                 "系统会按固定规则计算置信等级，不接受模型自行指定置信度；"
                                 "关联不能改写成因果，证据不足时不要登记。\n"
@@ -2424,6 +2602,19 @@ async def agent_orchestrated_chat(messages, progress_id=None, on_event=None):
             messages, progress_id=progress_id, on_event=on_event
         )
     result["task_id"] = task_id
+    result["sources"] = execution_trace.get_task_sources(task_id)
+    execution = execution_trace.get_task_execution(task_id)
+    successful_tools = [
+        event
+        for event in (execution or {}).get("events", [])
+        if event.get("event_type") == "tool_call" and event.get("status") == "success"
+    ]
+    if result["sources"]:
+        result["evidence_basis"] = "tool_sources"
+    elif successful_tools:
+        result["evidence_basis"] = "tool_results_without_links"
+    else:
+        result["evidence_basis"] = "model_knowledge"
     return result
 
 
@@ -2751,6 +2942,26 @@ class GatewayHandler(SimpleHTTPRequestHandler):
                 self.send_error_json(HTTPStatus.BAD_REQUEST, str(exc))
             except Exception as exc:
                 self.send_error_json(HTTPStatus.INTERNAL_SERVER_ERROR, f"本体检索失败：{exc}")
+            return
+        if parsed.path == "/api/tool-ontology":
+            try:
+                from resource_registry import open_resource_ontology
+
+                query = parse_qs(parsed.query)
+                result = open_resource_ontology.search_ontology(
+                    keyword=query.get("q", [""])[0],
+                    limit=int(query.get("limit", ["50"])[0]),
+                    offset=int(query.get("offset", ["0"])[0]),
+                    entity_types=tuple(sorted(open_resource_ontology.RESOURCE_ENTRY_TYPES)),
+                    domain=query.get("domain", [""])[0],
+                    validation_status=query.get("status", [""])[0],
+                    sync_catalog=False,
+                )
+                self.send_json(HTTPStatus.OK, {"ok": True, **result})
+            except (TypeError, ValueError) as exc:
+                self.send_error_json(HTTPStatus.BAD_REQUEST, str(exc))
+            except Exception as exc:
+                self.send_error_json(HTTPStatus.INTERNAL_SERVER_ERROR, f"工具本体读取失败：{exc}")
             return
         if parsed.path in ("/api/domains", "/api/mcp/servers"):
             try:

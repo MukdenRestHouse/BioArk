@@ -33,6 +33,18 @@ MAX_ATTEMPTS_PER_STEP = 3
 MAX_ACQUISITIONS_PER_TASK = 1
 STEP_RESULT_BUDGET = 3800
 PRIOR_RESULT_BUDGET = 1400
+COMMODITY_CONTEXT_CUES = re.compile(
+    r"原料|原材料|大宗商品|原油|石油|汽油|柴油|天然气|煤炭|铜|铝|镍|锌|铅|锡|铁矿|"
+    r"钢材|黄金|白银|锂|钴|稀土|咖啡|可可|小麦|玉米|大豆|生猪|猪肉|棉花|橡胶|"
+    r"化肥|尿素|商品价格|commodit(?:y|ies)|crude oil|natural gas|iron ore|rare earth|"
+    r"palm oil|copper|alumin(?:um|ium)|nickel|zinc|lead|tin|steel|gold|silver|lithium|"
+    r"cobalt|coffee|cocoa|wheat|corn|maize|soybeans?|pork|cotton|rubber|fertilizer|urea",
+    re.IGNORECASE,
+)
+COMMODITY_PRICE_CUES = re.compile(
+    r"价格|定价|报价|涨价|涨跌|走势|预测|预估|估价|price|pricing|forecast|outlook",
+    re.IGNORECASE,
+)
 
 LlmJson = Callable[..., Awaitable[Any]]
 LlmStream = Callable[..., Awaitable[str]]
@@ -53,6 +65,34 @@ def callable_capabilities() -> set[str]:
                WHERE b.status != 'failed'"""
         ).fetchall()
     return {row[0] for row in rows}
+
+
+def is_commodity_price_request(user_texts: list[str]) -> bool:
+    recent = "\n".join(text for text in user_texts[-3:] if isinstance(text, str))
+    return bool(
+        COMMODITY_CONTEXT_CUES.search(recent)
+        and COMMODITY_PRICE_CUES.search(recent)
+    )
+
+
+def ensure_commodity_price_step(
+    user_texts: list[str], steps: list[dict[str, str]] | None
+) -> list[dict[str, str]] | None:
+    """Keep commodity price requests on the evidence-backed pricing workflow."""
+    if not is_commodity_price_request(user_texts):
+        return steps
+    recent = "\n".join(text for text in user_texts[-3:] if isinstance(text, str))
+    goal = recent[-300:].strip()
+    existing = [
+        step
+        for step in (steps or [])
+        if step.get("capability")
+        not in {"cap.finance.commodity", "cap.ts.forecast", "cap.ts.backtest"}
+    ]
+    return [
+        {"capability": "cap.finance.commodity", "goal": goal},
+        *existing[: MAX_STEPS - 1],
+    ]
 
 
 def plan_schema(capability_ids: list[str]) -> dict[str, Any]:
@@ -294,12 +334,68 @@ def result_failure(data: Any) -> str | None:
     if binding_store.is_empty_result(data):
         return "返回结果为空"
     if isinstance(data, dict):
+        status = data.get("status")
+        if status == "needs_clarification":
+            return None
+        if status == "company_unresolved":
+            return str(
+                data.get("message")
+                or "上市公司主体未能匹配到股票代码，不能生成股价预测。"
+            )[:200]
+        if data.get("discovery_required") is True:
+            return "需要发现并验证其他公开数据源：" + str(data.get("error") or data.get("message") or "")[:180]
+        if isinstance(status, str) and status in {
+            "error",
+            "not_found",
+            "unavailable",
+            "insufficient_history",
+        }:
+            return str(data.get("error") or data.get("message") or status)[:200]
         if isinstance(data.get("error"), str) and len(data) <= 3:
             return data["error"][:200]
         for key in ("results", "records", "articles", "data"):
             if key in data and binding_store.is_empty_result(data[key]) and data.get("count", 0) in (0, None):
                 return "返回结果为空"
     return None
+
+
+def ensure_stock_forecast_step(is_forecast: bool, user_texts: list[str], steps):
+    """Keep stock forecasts on one verified prediction tool, never a guessed ticker workflow."""
+    if not is_forecast:
+        return steps
+    latest = user_texts[-1] if user_texts else ""
+    return [
+        {
+            "capability": "cap.finance.market_data",
+            "goal": latest,
+            "tool": "forecast_stock",
+        }
+    ]
+
+
+_CAUSAL_REQUEST_RE = re.compile(
+    r"因果|因果图|因果链|机制|影响因素|导致|归因|causal|\bcauses?\b|cause.?effect",
+    re.IGNORECASE,
+)
+_LITERATURE_TOOLS = ("search_europe_pmc", "search_crossref", "search_openalex")
+
+
+def ensure_causal_literature_step(is_causal: bool, user_texts: list[str], steps):
+    """Start causal questions from real literature so evidence URLs are relevant."""
+    if not is_causal:
+        return steps
+    latest = user_texts[-1] if user_texts else ""
+    if any(step.get("tool") in _LITERATURE_TOOLS for step in steps or []):
+        return steps
+    return [
+        {
+            "capability": "cap.bio.literature",
+            "goal": (
+                f"{latest}。请检索同行评议文献，返回真实标题、摘要和公开 HTTPS 来源 URL。"
+            ),
+            "tool": "search_europe_pmc",
+        }
+    ] + list(steps or [])
 
 
 def synthesis_messages(task: str, records: list[dict[str, Any]], gaps: list[str]) -> list[dict[str, str]]:
@@ -454,6 +550,9 @@ async def run_task(
         }
         records.append(record)
         candidates = binding_store.bindings_for_capability(capability)
+        preferred_tool = step.get("tool")
+        if preferred_tool:
+            candidates = [item for item in candidates if item["name"] == preferred_tool]
         if not candidates and acquire is not None and acquisitions < MAX_ACQUISITIONS_PER_TASK:
             acquisitions += 1
             progress("正在接入新工具", f"本体中“{label}”还没有可调用的工具，正在查找并验证公开接口")
@@ -462,7 +561,8 @@ async def run_task(
             except Exception as exc:  # noqa: BLE001 - a failed acquisition is a gap, not a crash
                 acquired = {"status": "failed", "detail": f"{type(exc).__name__}: {exc}"[:200]}
             record["acquisition"] = {
-                key: acquired.get(key) for key in ("status", "detail", "binding_name", "source_url")
+                key: acquired.get(key)
+                for key in ("status", "detail", "binding_id", "binding_name", "source_url")
             }
             if acquired.get("status") == "verified":
                 record["acquired"] = True
@@ -479,9 +579,11 @@ async def run_task(
 
         prior = [item for item in records if item["status"] == "ok"]
         failure = None
+        terminal_failure = False
         attempted_arguments: set[str] = set()
 
         async def try_call(binding: dict[str, Any], arguments: dict[str, Any]):
+            nonlocal terminal_failure
             """Run one binding; records the call and returns (ok, outcome, failure)."""
             progress(
                 f"步骤 {index}/{len(steps)}：调用 {binding['name']}",
@@ -510,6 +612,12 @@ async def run_task(
                 call["success"] = True
                 return True, outcome, None
             call["error"] = problem
+            if (
+                isinstance(outcome, dict)
+                and isinstance(outcome.get("data"), dict)
+                and outcome["data"].get("status") == "company_unresolved"
+            ):
+                terminal_failure = True
             return False, None, problem
 
         for _attempt in range(MAX_ATTEMPTS_PER_STEP):
@@ -542,6 +650,10 @@ async def run_task(
             attempted_arguments.add(json.dumps([binding["name"], arguments], sort_keys=True))
             ok, outcome, failure = await try_call(binding, arguments)
             if not ok:
+                if terminal_failure:
+                    record["detail"] = failure
+                    record["terminal_failure"] = True
+                    break
                 # A missing required argument is a known, fixable case: tell the
                 # model exactly which value the tool declares for it.
                 missing = re.search(r"Missing required argument: ([A-Za-z_][A-Za-z0-9_]*)", failure or "")
@@ -555,6 +667,8 @@ async def run_task(
                             f"{failure}。下一次必须包含参数 {declared['name']}，"
                             f"没有其他来源时原样填入 {value!r}。"
                         )
+                if (failure or "").startswith("需要发现并验证其他公开数据源"):
+                    break
             if ok:
                 record.update(
                     {
@@ -590,16 +704,121 @@ async def run_task(
                 failure = f"{failure}；换用候选值 {list(variant.values())[-1]!r} 后：{variant_failure}"[:400]
             if record["status"] == "ok":
                 break
+        if (
+            record["status"] != "ok"
+            and not terminal_failure
+            and acquire is not None
+            and acquisitions < MAX_ACQUISITIONS_PER_TASK
+        ):
+            acquisitions += 1
+            progress(
+                "现有工具未提供可用数据，正在搜索公开来源",
+                f"能力“{label}”：{step['goal'][:80]}",
+            )
+            try:
+                acquired = await acquire(capability, step["goal"], progress=progress)
+            except Exception as exc:  # noqa: BLE001 - report the bounded discovery failure
+                acquired = {"status": "failed", "detail": f"{type(exc).__name__}: {exc}"[:200]}
+            record["acquisition"] = {
+                key: acquired.get(key)
+                for key in ("status", "detail", "binding_id", "binding_name", "source_url")
+            }
+            if acquired.get("status") == "verified":
+                previous_ids = {item["binding_id"] for item in candidates}
+                discovered_bindings = [
+                    item
+                    for item in binding_store.bindings_for_capability(capability)
+                    if item["binding_id"] not in previous_ids
+                    or item["binding_id"] == acquired.get("binding_id")
+                ]
+                if discovered_bindings:
+                    system, user = selection_messages(
+                        task, step, discovered_bindings, prior, failure
+                    )
+                    choice = await llm_json(
+                        system,
+                        user,
+                        selection_schema(discovered_bindings),
+                        num_predict=300,
+                        purpose="select",
+                    )
+                    if isinstance(choice, str):
+                        try:
+                            choice = json.loads(choice)
+                        except ValueError:
+                            choice = None
+                    binding = next(
+                        (
+                            item
+                            for item in discovered_bindings
+                            if isinstance(choice, dict) and item["name"] == choice.get("tool")
+                        ),
+                        None,
+                    )
+                    if binding is not None:
+                        arguments = (
+                            choice.get("arguments")
+                            if isinstance(choice.get("arguments"), dict)
+                            else {}
+                        )
+                        arguments = _with_inherited(binding, arguments, prior)
+                        ok, outcome, discovery_failure = await try_call(binding, arguments)
+                        if ok:
+                            record.update(
+                                {
+                                    "status": "ok",
+                                    "tool": binding["name"],
+                                    "binding_id": binding["binding_id"],
+                                    "arguments": arguments,
+                                    "data": outcome["data"],
+                                    "source_url": outcome.get("source_url")
+                                    or binding.get("source_url", ""),
+                                    "acquired": True,
+                                }
+                            )
+                        else:
+                            failure = discovery_failure
+                    else:
+                        failure = "公开来源已验证，但未选出新接入的工具"
+                else:
+                    failure = "公开来源已验证，但没有生成新的可调用绑定"
+            if record["status"] != "ok":
+                acquisition_detail = acquired.get("detail") or "未能接入可用的公开数据源"
+                record["detail"] = (
+                    f"调用未成功：{failure or '未获得可用数据'}；资源搜索/接入：{acquisition_detail}"
+                )
         if record["status"] != "ok":
             record["status"] = "failed"
-            record["detail"] = f"调用未成功：{failure}"
+            if not record["detail"]:
+                record["detail"] = f"调用未成功：{failure}"
+        if terminal_failure:
+            break
 
     succeeded = [record for record in records if record["status"] == "ok"]
     progress("正在汇总", f"{len(succeeded)}/{len(records)} 个步骤取得了数据")
-    answer = await llm_stream(synthesis_messages(task, records, gaps), on_delta)
-    answer = (answer or "").strip()
+    unresolved_stock = next(
+        (
+            record
+            for record in records
+            if record.get("terminal_failure")
+        ),
+        None,
+    )
+    if unresolved_stock is not None:
+        reason = unresolved_stock["detail"].rstrip("。.!?")
+        answer = (
+            f"未能为“{task}”生成股价预测：{reason}。"
+            "请提供股票代码/交易所，或确认公司的正式证券简称。系统不会猜测股票代码；"
+            "股价预测也不需要原料或商品信息。"
+        )
+        on_delta(answer)
+    else:
+        answer = await llm_stream(synthesis_messages(task, records, gaps), on_delta)
+        answer = (answer or "").strip()
     warnings = []
-    if not succeeded:
+    if unresolved_stock is not None:
+        warnings.append("上市主体未匹配；未生成股价预测。")
+    elif not succeeded:
         warnings.append("没有任何步骤取得数据；回答未经工具核验。")
     elif len(succeeded) < len(records):
         warnings.append(f"{len(records) - len(succeeded)} 个步骤未取得数据，结论可能不完整。")
@@ -620,7 +839,7 @@ async def run_task(
             {
                 key: record.get(key)
                 for key in ("step", "capability", "capability_name", "goal", "status", "tool",
-                            "arguments", "detail", "acquisition")
+                            "arguments", "detail", "acquisition", "acquired")
                 if record.get(key) not in (None, "")
             }
             for record in records

@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import web_gateway
+from resource_registry import open_resource_ontology
 
 _ENGINE_ENV = patch.dict("os.environ", {"GLOBALBRAIN_TASK_ENGINE": "0"})
 
@@ -66,6 +67,82 @@ class GatewayTelemetryTests(unittest.TestCase):
         status, payload = handler.send_json.call_args.args
         self.assertEqual(status, web_gateway.HTTPStatus.OK)
         self.assertEqual(payload["task"]["task_id"], "task-123")
+
+class AnswerEvidenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_chat_result_includes_actual_sources_and_basis(self):
+        async def answer_with_source(*args, **kwargs):
+            event_id = web_gateway.execution_trace.start_tool_event(
+                {"id": "research-mcp", "name": "Research MCP"},
+                "search_literature",
+                {},
+            )
+            web_gateway.execution_trace.finish_tool_event(
+                event_id,
+                result={
+                    "isError": False,
+                    "content": [{
+                        "type": "text",
+                        "value": "Evidence: https://pubmed.ncbi.nlm.nih.gov/12345",
+                    }],
+                },
+            )
+            return {"answer": "结论", "tool_calls": [{"tool": "search_literature", "success": True}]}
+
+        with patch.object(
+            web_gateway, "_agent_orchestrated_chat_impl", side_effect=answer_with_source
+        ):
+            result = await web_gateway.agent_orchestrated_chat(
+                [{"role": "user", "content": "查一下研究"}]
+            )
+
+        self.assertEqual(result["evidence_basis"], "tool_sources")
+        self.assertEqual(result["sources"][0]["source_tool"], "search_literature")
+        self.assertEqual(
+            result["sources"][0]["source_url"],
+            "https://pubmed.ncbi.nlm.nih.gov/12345",
+        )
+
+    async def test_chat_result_marks_direct_answer_as_unverified_model_knowledge(self):
+        with patch.object(
+            web_gateway,
+            "_agent_orchestrated_chat_impl",
+            AsyncMock(return_value={"answer": "背景知识", "tool_calls": []}),
+        ):
+            result = await web_gateway.agent_orchestrated_chat(
+                [{"role": "user", "content": "解释一个概念"}]
+            )
+
+        self.assertEqual(result["evidence_basis"], "model_knowledge")
+        self.assertEqual(result["sources"], [])
+
+    def test_tool_ontology_route_exposes_paginated_resource_inventory(self):
+        handler = object.__new__(web_gateway.GatewayHandler)
+        handler.path = (
+            "/api/tool-ontology?q=protein&domain=Life+Science"
+            "&status=candidate_unverified&limit=10&offset=20"
+        )
+        handler.send_json = Mock()
+        handler.send_error_json = Mock()
+        expected = {"resources": [], "count": 0, "total_count": 0}
+        with patch(
+            "resource_registry.open_resource_ontology.search_ontology",
+            return_value=expected,
+        ) as search:
+            web_gateway.GatewayHandler.do_GET(handler)
+
+        search.assert_called_once_with(
+            keyword="protein",
+            limit=10,
+            offset=20,
+            entity_types=tuple(sorted(open_resource_ontology.RESOURCE_ENTRY_TYPES)),
+            domain="Life Science",
+            validation_status="candidate_unverified",
+            sync_catalog=False,
+        )
+        status, payload = handler.send_json.call_args.args
+        self.assertEqual(status, web_gateway.HTTPStatus.OK)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["total_count"], 0)
 
     def test_admin_execution_events_requires_configured_bearer_token(self):
         handler = object.__new__(web_gateway.GatewayHandler)
@@ -586,6 +663,84 @@ class OllamaToolCallingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("mcp_many_tools__tool_0", exposed_names)
         self.assertNotIn("mcp_many_tools__tool_19", exposed_names)
 
+    async def test_causal_registration_is_always_exposed_to_specialists(self):
+        requests = []
+
+        class FakeResponse:
+            is_error = False
+
+            def json(self):
+                return {
+                    "message": {"role": "assistant", "content": "完成。"},
+                    "model": "qwen3.5:9b",
+                }
+
+        class FakeClient:
+            def __init__(self, **_kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_args):
+                return False
+
+            async def post(self, _url, **kwargs):
+                requests.append(kwargs["json"])
+                return FakeResponse()
+
+        async def ollama_ready():
+            return {
+                "available": True,
+                "model_available": True,
+                "model": "qwen3.5:9b",
+                "base_url": "http://127.0.0.1:11434",
+            }
+
+        servers = {
+            "main": {"id": "main", "name": "Main", "enabled": True},
+            "resource-expansion-agents": {
+                "id": "resource-expansion-agents",
+                "name": "Expansion",
+                "enabled": True,
+            },
+        }
+
+        async def list_tools(server):
+            if server["id"] == "main":
+                names = [f"tool_{index}" for index in range(20)]
+            else:
+                names = [f"expansion_{index}" for index in range(16)]
+                names.append("register_causal_relationships")
+            return [
+                {
+                    "name": name,
+                    "description": "tool",
+                    "inputSchema": {"type": "object", "properties": {}},
+                }
+                for name in names
+            ]
+
+        # Agent 的白名单故意不包含因果工具所在的服务，模拟它排在工具列表第 17 位
+        # 且工具总数超过上限的情形；过去这会让模型永远看不到登记入口。
+        with (
+            patch.object(web_gateway, "ollama_status", side_effect=ollama_ready),
+            patch.object(web_gateway, "load_servers", return_value=servers),
+            patch.object(web_gateway, "mcp_list_tools", side_effect=list_tools),
+            patch("httpx.AsyncClient", FakeClient),
+        ):
+            await web_gateway.ollama_chat(
+                [{"role": "user", "content": "请分析因果关系"}],
+                agent_id="internet-research",
+                allowed_domains=("main",),
+            )
+
+        exposed = [item["function"]["name"] for item in requests[0]["tools"]]
+        self.assertIn(
+            "mcp_resource_expansion_agents__register_causal_relationships", exposed
+        )
+        self.assertEqual(len(exposed), web_gateway.MAX_AGENT_TOOLS)
+
     async def test_discovers_tools_from_every_enabled_server_in_shared_pool(self):
         requests = []
 
@@ -1021,6 +1176,33 @@ class OllamaToolCallingTests(unittest.IsolatedAsyncioTestCase):
         call_tool_mock.assert_awaited_once()
 
 
+class CausalRegistrationTests(unittest.TestCase):
+    def test_causal_request_detection(self):
+        self.assertTrue(web_gateway._wants_causal_analysis("请分析因果关系并登记"))
+        self.assertTrue(web_gateway._wants_causal_analysis("What causes memory decline?"))
+        self.assertFalse(web_gateway._wants_causal_analysis("查一下今天的天气"))
+
+    def test_causal_literature_step_is_prepended(self):
+        import task_engine
+
+        steps = task_engine.ensure_causal_literature_step(
+            True, ["睡眠不足对记忆的影响"], None
+        )
+        self.assertEqual(steps[0]["tool"], "search_europe_pmc")
+        self.assertEqual(steps[0]["capability"], "cap.bio.literature")
+
+    def test_existing_literature_step_is_not_duplicated(self):
+        import task_engine
+
+        original = [
+            {"tool": "search_crossref", "capability": "cap.bio.literature", "goal": "x"}
+        ]
+        self.assertEqual(
+            task_engine.ensure_causal_literature_step(True, ["问题"], original),
+            original,
+        )
+
+
 class MasterRoutingPromptTests(unittest.TestCase):
     """Lock in the smart-routing policy of the master system prompt."""
 
@@ -1124,6 +1306,23 @@ class MasterRoutingPromptTests(unittest.TestCase):
         self.assertIn("【个股/指数未来走势】", self.prompt)
         self.assertIn("forecast_stock", self.prompt)
         self.assertIn("不得凭模型知识给出价格、方向、目标价或概率", self.prompt)
+
+    def test_commodity_price_requests_route_to_the_evidence_workflow(self):
+        self.assertTrue(
+            web_gateway._is_commodity_price_request(
+                [{"role": "user", "content": "预测未来三个月的国际铜价"}]
+            )
+        )
+        self.assertTrue(
+            web_gateway._is_commodity_price_request(
+                [{"role": "user", "content": "How will crude oil prices move next quarter?"}]
+            )
+        )
+        self.assertFalse(
+            web_gateway._is_commodity_price_request(
+                [{"role": "user", "content": "介绍一下药物临床试验"}]
+            )
+        )
 
 
 class BioArkPromptFrameworkTests(unittest.IsolatedAsyncioTestCase):
@@ -2257,6 +2456,7 @@ class AgentOrchestrationTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, specialist_prompt)
+        self.assertIn("普通问答默认不执行因果分析", specialist_prompt)
         self.assertEqual(len(requests), 2)
 
     async def test_master_can_answer_without_dispatching_agents(self):
