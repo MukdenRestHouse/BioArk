@@ -6,7 +6,6 @@ import os
 from mcp.server.fastmcp import FastMCP
 from resource_registry import lifecycle
 from resource_registry import open_resource_ontology as ontology
-from resource_registry import execution_trace
 
 
 mcp = FastMCP("bioark-resource-expansion-agents")
@@ -194,23 +193,6 @@ def ingest_knowledge_records(payload_json: str) -> str:
         raise ValueError(f"payload_json must be valid JSON: {exc}") from exc
     result = lifecycle.ingest_knowledge(payload)
     return json.dumps(result, ensure_ascii=False, indent=2)
-
-
-@mcp.tool()
-def register_causal_relationships(task_id: str, payload_json: str) -> str:
-    """Persist evidence-linked causal relationships for this execution task.
-
-    Each relationship requires cause, effect, relation, mechanism, confounders,
-    and evidence assessments. Evidence URLs must have been returned by a tool
-    during the same task. Confidence is computed by a fixed evidence rubric.
-    """
-    try:
-        payload = json.loads(payload_json)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"payload_json must be valid JSON: {exc}") from exc
-    relationships = payload.get("relationships") if isinstance(payload, dict) else None
-    result = execution_trace.register_causal_relationships(task_id, relationships)
-    return json.dumps({"relationships": result}, ensure_ascii=False, indent=2)
 
 
 if __name__ == "__main__":

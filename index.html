@@ -225,6 +225,12 @@
   .qwen-text strong{font-weight:700;color:#16233a}
   .qwen-text.streaming .md-p:last-child{display:inline}
   .qwen-tools{font-size:11px;color:#15803d;margin-top:6px;line-height:1.6}
+  .qwen-evidence{margin-top:9px;padding:9px 11px;border:1px solid #e2e8f0;border-radius:8px;
+    background:#f8fafc;color:#526174;font-size:12px;line-height:1.65}
+  .qwen-evidence-title{margin:0 0 3px;color:#334155;font-size:12px;font-weight:650}
+  .qwen-evidence ul{margin:4px 0 0;padding-left:18px}
+  .qwen-evidence a{color:#2563eb;text-decoration:none;overflow-wrap:anywhere}
+  .qwen-evidence a:hover{text-decoration:underline}
   .qwen-task-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
   .qwen-task-button{padding:5px 9px;border:1px solid #dbe4f3;border-radius:7px;background:#fff;color:#365b91;
     font:inherit;font-size:10px;cursor:pointer}
@@ -233,9 +239,6 @@
   .task-record-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 24px 12px;border-bottom:1px solid var(--line)}
   .task-record-head h2{font-size:17px}.task-record-head p{margin-top:5px;font-size:11px;color:var(--sub)}
   .task-record-close{border:0;background:transparent;color:var(--dim);font-size:21px;cursor:pointer}
-  .task-record-tabs{display:flex;gap:7px;padding:11px 24px;border-bottom:1px solid var(--line)}
-  .task-record-tabs button{padding:7px 11px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--sub);font-size:11px;cursor:pointer}
-  .task-record-tabs button.active{border-color:#bdd0f5;background:#f1f6ff;color:#1d4ed8}
   .task-record-content{overflow:auto;padding:17px 24px 24px}
   .task-record-summary{padding:12px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;color:var(--sub);font-size:11px;line-height:1.7}
   .task-record-summary strong{color:var(--txt)}
@@ -246,10 +249,6 @@
   .task-record-event-body pre{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px;padding:8px;border-radius:6px;background:#f5f7fa;font:10px Consolas,monospace}
   .task-record-status{margin-left:auto;color:var(--ok);font-size:10px}
   .task-record-status.failed{color:var(--danger)}
-  .task-causal-chart{height:360px;margin:6px 0}
-  .task-causal-card{margin-top:9px;padding:11px;border:1px solid var(--line);border-radius:9px;font-size:10px;line-height:1.7;color:var(--sub)}
-  .task-causal-card strong{color:var(--txt)}
-  .task-causal-card a{color:#2563eb;text-decoration:none}
   .task-record-empty{padding:34px 16px;text-align:center;color:var(--dim);font-size:11px;line-height:1.7}
   .qwen-input{width:100%;min-height:46px;max-height:200px;resize:none;background:transparent;border:0;
     color:var(--txt);padding:2px 2px;font-family:inherit;font-size:14px;line-height:1.6;outline:none}
@@ -731,10 +730,6 @@
     <div class="task-record-head">
       <div><h2 id="task-record-title">本次任务记录</h2><p id="task-record-subtitle"></p></div>
       <button class="task-record-close" type="button" aria-label="关闭" onclick="closeTaskRecord()">×</button>
-    </div>
-    <div class="task-record-tabs">
-      <button type="button" data-view="execution" onclick="openTaskRecordView('execution')">执行详情</button>
-      <button type="button" data-view="causal" onclick="openTaskRecordView('causal')">因果关系图</button>
     </div>
     <div class="task-record-content" id="task-record-content"></div>
   </div>
@@ -1657,9 +1652,6 @@ let qwenRequestActive = false;
 let qwenStreamingText = false;
 let activeTaskRecordId = "";
 let activeTaskRecordQuestion = "";
-let activeTaskRecordView = "execution";
-let taskRecordChart = null;
-
 function makeQwenConversation(){
   return {
     id:window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
@@ -1730,6 +1722,8 @@ function renderQwenConversation(){
       {
         time:formatQwenClock(message.ts),elapsedMs:message.elapsedMs,warning:message.warning,
         taskId:message.taskId,
+        evidenceBasis:message.evidenceBasis,
+        sources:message.sources,
         question:message.role==="assistant"
           ? [...qwenMessages.slice(0,index)].reverse().find(item=>item.role==="user")?.content || ""
           : "",
@@ -1757,6 +1751,8 @@ function initializeQwenConversations(){
             ...(Number.isFinite(message.elapsedMs) ? {elapsedMs:message.elapsedMs} : {}),
             ...(typeof message.warning==="string" ? {warning:message.warning} : {}),
             ...(typeof message.taskId==="string" ? {taskId:message.taskId} : {}),
+            ...(typeof message.evidenceBasis==="string" ? {evidenceBasis:message.evidenceBasis} : {}),
+            ...(Array.isArray(message.sources) ? {sources:message.sources} : {}),
             ...(Array.isArray(message.toolCalls) ? {toolCalls:message.toolCalls} : {}),
             ...(Array.isArray(message.agentRuns) ? {agentRuns:message.agentRuns} : {}),
           })),
@@ -2050,6 +2046,52 @@ function appendQwenMeta(container,meta={}){
   });
   container.appendChild(metaEl);
 }
+function appendQwenEvidence(container,basis,sources=[],toolCalls=[]){
+  if(typeof basis!=="string") return;
+  const panel=document.createElement("section");
+  panel.className="qwen-evidence";
+  const title=document.createElement("div");
+  title.className="qwen-evidence-title";
+  title.textContent="回答依据";
+  panel.appendChild(title);
+  const description=document.createElement("div");
+  const verifiedSources=Array.isArray(sources) ? sources.filter(source=>{
+    if(!source || typeof source.source_url!=="string") return false;
+    try{return new URL(source.source_url).protocol==="https:";}catch{return false;}
+  }) : [];
+  if(basis==="tool_sources" && verifiedSources.length){
+    description.textContent="以下链接来自本轮实际工具返回；它们标示信息来源，不代表结论已独立验证。";
+    panel.appendChild(description);
+    const list=document.createElement("ul");
+    verifiedSources.forEach(source=>{
+      const item=document.createElement("li");
+      const link=document.createElement("a");
+      link.href=source.source_url;
+      link.target="_blank";
+      link.rel="noopener noreferrer";
+      link.textContent=`${source.source_tool || "工具来源"} · ${source.source_url}`;
+      item.appendChild(link);
+      list.appendChild(item);
+    });
+    panel.appendChild(list);
+  }else if(basis==="tool_results_without_links"){
+    const names=[...new Set((Array.isArray(toolCalls) ? toolCalls : [])
+      .filter(call=>call && call.success)
+      .map(call=>call.tool)
+      .filter(name=>typeof name==="string" && name))];
+    description.textContent=names.length
+      ? `本轮调用了 ${names.join("、")}，但工具未返回可展示的公开来源链接；可在执行详情查看脱敏记录。`
+      : "本轮使用了工具结果，但未返回可展示的公开来源链接；可在执行详情查看脱敏记录。";
+    panel.appendChild(description);
+  }else if(basis==="unavailable"){
+    description.textContent="这条历史回答生成时未保存可追溯的来源记录，无法确认其外部依据。";
+    panel.appendChild(description);
+  }else{
+    description.textContent="基于当前对话上下文和模型已有知识生成，未进行实时外部检索；动态事实未经核验。";
+    panel.appendChild(description);
+  }
+  container.appendChild(panel);
+}
 function appendQwenMessage(role,text,toolCalls=[],agentRuns=[],meta={}){
   const chat=document.getElementById("qwen-chat");
   const message=document.createElement("div");
@@ -2071,6 +2113,9 @@ function appendQwenMessage(role,text,toolCalls=[],agentRuns=[],meta={}){
   }else{
     message.appendChild(textEl);
   }
+  if(role==="assistant" && (typeof meta.evidenceBasis==="string" || meta.taskId)){
+    appendQwenEvidence(body,meta.evidenceBasis || "unavailable",meta.sources,toolCalls);
+  }
   if(agentRuns.length){
     const agents=document.createElement("div");
     agents.className="qwen-agents";
@@ -2090,17 +2135,12 @@ function appendQwenMessage(role,text,toolCalls=[],agentRuns=[],meta={}){
   if((role==="assistant" || role==="error") && typeof meta.taskId==="string" && meta.taskId){
     const actions=document.createElement("div");
     actions.className="qwen-task-actions";
-    [
-      ["execution","执行详情"],
-      ["causal","因果关系图"],
-    ].forEach(([view,label])=>{
-      const button=document.createElement("button");
-      button.type="button";
-      button.className="qwen-task-button";
-      button.textContent=label;
-      button.addEventListener("click",()=>openTaskRecord(meta.taskId,view,meta.question || ""));
-      actions.appendChild(button);
-    });
+    const button=document.createElement("button");
+    button.type="button";
+    button.className="qwen-task-button";
+    button.textContent="执行详情";
+    button.addEventListener("click",()=>openTaskRecord(meta.taskId,meta.question || ""));
+    actions.appendChild(button);
     body.appendChild(actions);
   }
   appendQwenMeta(body,meta);
@@ -2110,28 +2150,16 @@ function appendQwenMessage(role,text,toolCalls=[],agentRuns=[],meta={}){
 }
 function closeTaskRecord(){
   document.getElementById("task-record-overlay").classList.remove("show");
-  if(taskRecordChart){
-    taskRecordChart.dispose();
-    taskRecordChart=null;
-  }
 }
-async function openTaskRecord(taskId,view,question=""){
+async function openTaskRecord(taskId,question=""){
   activeTaskRecordId=taskId;
   activeTaskRecordQuestion=question;
   document.getElementById("task-record-overlay").classList.add("show");
   document.getElementById("task-record-subtitle").textContent=`任务 ${taskId}`;
-  await openTaskRecordView(view);
+  await openTaskRecordView();
 }
-async function openTaskRecordView(view){
+async function openTaskRecordView(){
   if(!activeTaskRecordId) return;
-  activeTaskRecordView=view==="causal" ? "causal" : "execution";
-  document.querySelectorAll(".task-record-tabs button").forEach(button=>{
-    button.classList.toggle("active",button.dataset.view===activeTaskRecordView);
-  });
-  if(taskRecordChart){
-    taskRecordChart.dispose();
-    taskRecordChart=null;
-  }
   const content=document.getElementById("task-record-content");
   content.replaceChildren();
   const loading=document.createElement("div");
@@ -2139,10 +2167,8 @@ async function openTaskRecordView(view){
   loading.textContent="正在读取本次任务的真实记录…";
   content.appendChild(loading);
   try{
-    const route=activeTaskRecordView==="execution" ? "execution" : "causal-graph";
-    const payload=await requestMcpGateway(`/api/tasks/${encodeURIComponent(activeTaskRecordId)}/${route}`);
-    if(activeTaskRecordView==="execution") renderTaskExecution(payload);
-    else renderTaskCausalGraph(payload);
+    const payload=await requestMcpGateway(`/api/tasks/${encodeURIComponent(activeTaskRecordId)}/execution`);
+    renderTaskExecution(payload);
   }catch(error){
     content.replaceChildren();
     const message=document.createElement("div");
@@ -2208,93 +2234,6 @@ function renderTaskExecution(payload){
     detailsNode.appendChild(body);
     content.appendChild(detailsNode);
   });
-}
-function escapeTaskHtml(value){
-  return String(value ?? "").replace(/[&<>"']/g,character=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;",
-  })[character]);
-}
-function renderTaskCausalGraph(payload){
-  const content=document.getElementById("task-record-content");
-  content.replaceChildren();
-  const relationships=payload.relationships || [];
-  if(!relationships.length){
-    const empty=document.createElement("div");
-    empty.className="task-record-empty";
-    empty.textContent="本次任务没有登记有来源支持的因果关系；这不代表相关因果关系不存在。";
-    content.appendChild(empty);
-    return;
-  }
-  const chartNode=document.createElement("div");
-  chartNode.className="task-causal-chart";
-  content.appendChild(chartNode);
-  const relationLabels={
-    may_increase:"可能增加",may_decrease:"可能降低",may_cause:"可能导致",
-    associated_with:"相关",may_prevent:"可能预防",mediated_by:"中介路径",uncertain:"不确定",
-  };
-  if(window.echarts){
-    const nodeNames=new Set();
-    relationships.forEach(item=>{nodeNames.add(item.cause);nodeNames.add(item.effect);});
-    const graphNodes=[...nodeNames].map(name=>({name,symbolSize:54}));
-    const graphLinks=relationships.map(item=>({
-      source:item.cause,target:item.effect,relation:item.relation,
-      relationId:item.relation_id,mechanism:item.mechanism,
-      confidence:item.confidence_level,
-    }));
-    taskRecordChart=echarts.init(chartNode);
-    taskRecordChart.setOption({
-      tooltip:{formatter:params=>{
-        if(params.dataType!=="edge") return escapeTaskHtml(params.name);
-        const relation=relationships.find(item=>item.relation_id===params.data.relationId);
-        if(!relation) return "";
-        return `${escapeTaskHtml(relation.cause)} → ${escapeTaskHtml(relation.effect)}<br/>`+
-          `关系：${escapeTaskHtml(relationLabels[relation.relation] || relation.relation)}<br/>`+
-          `机制：${escapeTaskHtml(relation.mechanism)}<br/>置信等级：${escapeTaskHtml(relation.confidence_level)}`;
-      }},
-      series:[{
-        type:"graph",layout:"force",roam:true,draggable:true,data:graphNodes,edges:graphLinks,
-        force:{repulsion:420,edgeLength:150},
-        label:{show:true,color:"#26364f",fontSize:11},
-        edgeSymbol:["none","arrow"],edgeSymbolSize:9,
-        edgeLabel:{show:true,formatter:params=>relationLabels[params.data.relation] || params.data.relation,
-          color:"#607086",fontSize:9},
-        lineStyle:{color:"#7d9bc6",width:2,curveness:.12},
-        emphasis:{focus:"adjacency",lineStyle:{width:3}},
-      }],
-    });
-  }else{
-    chartNode.className="task-record-empty";
-    chartNode.textContent="图表库不可用，以下关系以列表显示。";
-  }
-  relationships.forEach(item=>{
-    const card=document.createElement("div");
-    card.className="task-causal-card";
-    const heading=document.createElement("strong");
-    heading.textContent=`${item.cause} → ${item.effect} · ${relationLabels[item.relation] || item.relation}`;
-    card.appendChild(heading);
-    const summary=document.createElement("div");
-    summary.textContent=`机制：${item.mechanism} · 置信等级：${item.confidence_level}`;
-    card.appendChild(summary);
-    const basis=document.createElement("div");
-    basis.textContent=`置信依据：${(item.confidence_basis?.study_design || []).join("、")}；证据等级 ${(item.confidence_basis?.evidence_grade || []).join("、")}；不同来源域名 ${(item.confidence_basis?.distinct_source_host_count || 0)} 个。此等级为固定规则估算，不是因果证明。`;
-    card.appendChild(basis);
-    if(item.confounders?.length){
-      const confounders=document.createElement("div");
-      confounders.textContent=`混杂因素：${item.confounders.join("、")}`;
-      card.appendChild(confounders);
-    }
-    (item.evidence || []).forEach(evidence=>{
-      const link=document.createElement("a");
-      link.href=evidence.source_url;
-      link.target="_blank";
-      link.rel="noopener noreferrer";
-      link.textContent=`证据来源 · ${evidence.source_tool || "MCP"}`;
-      card.appendChild(document.createElement("br"));
-      card.appendChild(link);
-    });
-    content.appendChild(card);
-  });
-  if(taskRecordChart) requestAnimationFrame(()=>taskRecordChart && taskRecordChart.resize());
 }
 function showQwenProgress(stage,detail=""){
   const progress=document.getElementById("qwen-progress");
@@ -2438,10 +2377,12 @@ async function sendQwenMessage(){
     const warning=(result && result.warning) || "";
     const elapsedMs=result && Number.isFinite(result.elapsed_ms) ? result.elapsed_ms : undefined;
     const taskId=result && typeof result.task_id==="string" ? result.task_id : "";
+    const evidenceBasis=result && typeof result.evidence_basis==="string" ? result.evidence_basis : "";
+    const sources=result && Array.isArray(result.sources) ? result.sources : [];
     const ts=new Date().toISOString();
     if(streamNode) streamNode.message.remove();
     appendQwenMessage("assistant",answer,toolCalls,agentRuns,{
-      time:formatQwenClock(ts),elapsedMs,warning,taskId,question:text,
+      time:formatQwenClock(ts),elapsedMs,warning,taskId,question:text,evidenceBasis,sources,
     });
     const assistantMessage={
       role:"assistant",
@@ -2450,6 +2391,8 @@ async function sendQwenMessage(){
       ...(Number.isFinite(elapsedMs) ? {elapsedMs} : {}),
       ...(warning ? {warning} : {}),
       ...(taskId ? {taskId} : {}),
+      ...(evidenceBasis ? {evidenceBasis} : {}),
+      sources,
       toolCalls,
       agentRuns,
     };
@@ -2529,7 +2472,6 @@ setInterval(()=>{
   if(!document.getElementById("qwen-send-button").disabled) refreshOllamaStatus();
 },30000);
 window.addEventListener("resize", ()=>{
-  if(taskRecordChart) taskRecordChart.resize();
   if(document.querySelector(".app").classList.contains("workspace-mode")){
     constrainColumnWidths();
     if(chart) chart.resize();

@@ -68,70 +68,12 @@ class ExecutionTraceTests(unittest.TestCase):
         self.assertNotIn("do-not-store-this", serialized_parameters)
         self.assertNotIn("Alice Example", serialized_parameters)
         self.assertEqual(event["parameters"]["query"]["omitted"], True)
-
-    def test_causal_relationship_requires_task_evidence_and_uses_fixed_rubric(self):
-        source_url = "https://pubmed.ncbi.nlm.nih.gov/12345"
-        with execution_trace.execution_task("task-causal-test") as task_id:
-            event_id = execution_trace.start_tool_event(
-                {"id": "research-mcp", "name": "Research MCP"},
-                "search_literature",
-                {},
-            )
-            execution_trace.finish_tool_event(
-                event_id,
-                result={
-                    "isError": False,
-                    "content": [{"type": "text", "value": f"Source: {source_url}"}],
-                },
-            )
-            with self.assertRaisesRegex(ValueError, "returned by a tool"):
-                execution_trace.register_causal_relationships(
-                    task_id,
-                    [
-                        {
-                            "cause": "Exposure",
-                            "effect": "Outcome",
-                            "relation": "may_increase",
-                            "mechanism": "A proposed biological pathway",
-                            "confounders": ["age"],
-                            "evidence": [
-                                {
-                                    "source_url": "https://invented.example/paper",
-                                }
-                            ],
-                        }
-                    ],
-                )
-            created = execution_trace.register_causal_relationships(
-                task_id,
-                [
-                    {
-                        "cause": "Exposure",
-                        "effect": "Outcome",
-                        "relation": "may_increase",
-                        "mechanism": "A proposed biological pathway",
-                        "confounders": ["age"],
-                        "evidence": [
-                            {
-                                "source_url": source_url,
-                                "study_design": "cohort_study",
-                                "evidence_grade": "moderate",
-                                "validation": "independently_replicated",
-                                "confounder_control": "adequate",
-                            }
-                        ],
-                    }
-                ],
-            )
-
-        self.assertEqual(created[0]["confidence_level"], "high")
-        graph = execution_trace.get_causal_graph(task_id)
-        self.assertEqual(len(graph["relationships"]), 1)
-        relationship = graph["relationships"][0]
-        self.assertEqual(relationship["evidence"][0]["source_url"], source_url)
         self.assertEqual(
-            relationship["confidence_basis"]["rubric_version"],
-            "bioark-causal-evidence-v1",
+            execution_trace.get_task_sources(task_id),
+            [{
+                "source_url": "https://pubmed.ncbi.nlm.nih.gov/12345",
+                "source_tool": "search_literature",
+            }],
         )
 
     def test_failed_calls_are_recorded_without_raw_secrets(self):

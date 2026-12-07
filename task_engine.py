@@ -373,31 +373,6 @@ def ensure_stock_forecast_step(is_forecast: bool, user_texts: list[str], steps):
     ]
 
 
-_CAUSAL_REQUEST_RE = re.compile(
-    r"因果|因果图|因果链|机制|影响因素|导致|归因|causal|\bcauses?\b|cause.?effect",
-    re.IGNORECASE,
-)
-_LITERATURE_TOOLS = ("search_europe_pmc", "search_crossref", "search_openalex")
-
-
-def ensure_causal_literature_step(is_causal: bool, user_texts: list[str], steps):
-    """Start causal questions from real literature so evidence URLs are relevant."""
-    if not is_causal:
-        return steps
-    latest = user_texts[-1] if user_texts else ""
-    if any(step.get("tool") in _LITERATURE_TOOLS for step in steps or []):
-        return steps
-    return [
-        {
-            "capability": "cap.bio.literature",
-            "goal": (
-                f"{latest}。请检索同行评议文献，返回真实标题、摘要和公开 HTTPS 来源 URL。"
-            ),
-            "tool": "search_europe_pmc",
-        }
-    ] + list(steps or [])
-
-
 def synthesis_messages(task: str, records: list[dict[str, Any]], gaps: list[str]) -> list[dict[str, str]]:
     system = (
         "你是 BioArk。下面是系统为回答用户问题而实际调用工具得到的结果。请用用户提问的语言写出回答：\n"

@@ -1274,15 +1274,9 @@ async def ollama_chat(
     allowed_tool_keys = set(allowed_tools) if allowed_tools is not None else None
     _set_chat_progress(progress_id, "正在发现 MCP 工具", "检查已启用的 MCP 服务和工具")
     for domain_id, server in servers.items():
-        domain_allowed = allowed_domains is None or domain_id in allowed_domains
-        # 因果登记是跨 Agent 的可选能力：即使当前 Agent 未列出该服务，也要把
-        # 这一个工具注入，否则模型没有调用入口，因果图永远拿不到真实记录。
-        causal_override = (
-            domain_id == "resource-expansion-agents" and not domain_allowed
-        )
-        if not domain_allowed and not causal_override:
+        if allowed_domains is not None and domain_id not in allowed_domains:
             continue
-        if allowed_tool_keys is not None and not causal_override and not any(
+        if allowed_tool_keys is not None and not any(
             allowed_domain == domain_id for allowed_domain, _ in allowed_tool_keys
         ):
             continue
@@ -1298,13 +1292,7 @@ async def ollama_chat(
             continue
         prefix = "mcp_" + "".join(character if character.isalnum() else "_" for character in domain_id)
         for tool in tools:
-            if causal_override and tool["name"] != "register_causal_relationships":
-                continue
-            if (
-                not causal_override
-                and allowed_tool_keys is not None
-                and (domain_id, tool["name"]) not in allowed_tool_keys
-            ):
+            if allowed_tool_keys is not None and (domain_id, tool["name"]) not in allowed_tool_keys:
                 continue
             function_name = f"{prefix}__{tool['name']}"
             tool_index[function_name] = (domain_id, tool["name"])
@@ -1323,15 +1311,6 @@ async def ollama_chat(
             )
 
     if agent_id and len(ollama_tools) > MAX_AGENT_TOOLS:
-        # 轮询截断会按每个服务的顺序只取前几项；因果登记排在第 17 位，
-        # 必须显式保留，否则模型永远看不到这个工具。
-        pinned_names = {
-            name
-            for name in tool_index
-            if name.endswith("__register_causal_relationships")
-        }
-        pinned = [tool for tool in ollama_tools if tool["function"]["name"] in pinned_names]
-        pool = [tool for tool in ollama_tools if tool["function"]["name"] not in pinned_names]
         domain_order = (
             list(allowed_domains)
             if isinstance(allowed_domains, (tuple, list))
@@ -1340,27 +1319,26 @@ async def ollama_chat(
         tools_by_domain = {
             domain_id: [
                 tool
-                for tool in pool
+                for tool in ollama_tools
                 if tool_index[tool["function"]["name"]][0] == domain_id
             ]
             for domain_id in domain_order
         }
-        budget = max(0, MAX_AGENT_TOOLS - len(pinned))
         selected_tools = []
         index = 0
-        while len(selected_tools) < budget:
+        while len(selected_tools) < MAX_AGENT_TOOLS:
             added = False
             for domain_id in domain_order:
                 available = tools_by_domain.get(domain_id, [])
                 if index < len(available):
                     selected_tools.append(available[index])
                     added = True
-                    if len(selected_tools) == budget:
+                    if len(selected_tools) == MAX_AGENT_TOOLS:
                         break
             if not added:
                 break
             index += 1
-        ollama_tools = selected_tools + pinned
+        ollama_tools = selected_tools
         selected_names = {tool["function"]["name"] for tool in ollama_tools}
         tool_index = {
             function_name: target
@@ -1664,113 +1642,6 @@ def _engine_llm(client, status):
     return llm_json, llm_stream
 
 
-_CAUSAL_REQUEST_RE = re.compile(
-    r"因果|因果图|因果链|机制|影响因素|导致|归因|causal|\bcauses?\b|cause.?effect",
-    re.IGNORECASE,
-)
-
-
-def _wants_causal_analysis(text: str) -> bool:
-    return bool(_CAUSAL_REQUEST_RE.search(text or ""))
-
-
-async def _persist_task_causal_links(client, llm_json, question, result):
-    """Register evidence-backed causal links after an engine task finishes.
-
-    The task engine selects tools from its capability catalog, which has no entry
-    for causal registration, and this path gives the model no tool-calling
-    interface. A constrained JSON extraction step is therefore the only way to
-    turn the task's real source URLs into reviewable causal records.
-    """
-    task_id = execution_trace.current_task_id()
-    if not task_id:
-        return None
-    sources = execution_trace.get_task_sources(task_id)
-    literature_sources = [
-        item for item in sources
-        if item.get("source_tool") in ("search_europe_pmc", "search_crossref", "search_openalex")
-    ]
-    if not literature_sources:
-        print("[causal] no literature source URL in this task", flush=True)
-        return None
-    urls = list(dict.fromkeys(item["source_url"] for item in literature_sources))[:12]
-    schema = {
-        "type": "object",
-        "properties": {
-            "relationships": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "cause": {"type": "string"},
-                        "effect": {"type": "string"},
-                        "relation": {
-                            "type": "string",
-                            "enum": [
-                                "may_increase", "may_decrease", "may_cause",
-                                "associated_with", "may_prevent", "mediated_by",
-                                "uncertain",
-                            ],
-                        },
-                        "mechanism": {"type": "string"},
-                        "confounders": {"type": "array", "items": {"type": "string"}},
-                        "evidence": {
-                            "type": "array",
-                            "items": {
-                                "type": "object",
-                                "properties": {"source_url": {"type": "string"}},
-                                "required": ["source_url"],
-                            },
-                        },
-                    },
-                    "required": ["cause", "effect", "relation", "mechanism", "evidence"],
-                },
-            }
-        },
-        "required": ["relationships"],
-    }
-    system = (
-        "你是因果证据登记器。给定来源全部来自本轮真实检索的同行评议文献。"
-        "只根据这些来源和任务回答抽取因果关系，不得编造来源。"
-        "文献标题或摘要支持方向性关联时即可登记，允许定性判断，不要求具体效应量；"
-        "关联强度不确定时用 associated_with，不确定的方向用 uncertain。"
-        "每条证据的 source_url 必须来自给定列表。"
-        "study_design、evidence_grade、validation、confounder_control 无法判断时填 unknown。"
-        "relation 只能取 may_increase、may_decrease、may_cause、associated_with、"
-        "may_prevent、mediated_by、uncertain。"
-        "完全没有因果线索时才返回空 relationships。"
-    )
-    user = (
-        f"用户问题：{question}\n"
-        f"本轮回答摘要：\n{(result.get('answer') or '')[:1500]}\n"
-        "本轮工具真实返回的来源 URL：\n"
-        + "\n".join(f"- {url}" for url in urls)
-    )
-    payload = await llm_json(
-        system, user, schema, num_predict=1200, purpose="causal_registration"
-    )
-    if not isinstance(payload, dict):
-        print("[causal] structured extraction returned no JSON", flush=True)
-        return None
-    relationships = payload.get("relationships")
-    if not isinstance(relationships, list) or not relationships:
-        print("[causal] no evidence-backed relationship extracted", flush=True)
-        return None
-    try:
-        return await _call_mcp_value(
-            "resource-expansion-agents",
-            "register_causal_relationships",
-            {
-                "task_id": task_id,
-                "payload_json": json.dumps(
-                    {"relationships": relationships}, ensure_ascii=False
-                ),
-            },
-        )
-    except Exception as exc:  # noqa: BLE001 - 登记失败不能破坏主回答
-        return {"error": str(exc)}
-
-
 async def _tool_task_chat(messages, status, progress_id, emit_delta):
     """Plan with the ontology's capabilities and solve with registered or newly connected tools.
 
@@ -1807,8 +1678,6 @@ async def _tool_task_chat(messages, status, progress_id, emit_delta):
             progress("正在规划", "判断是否需要工具，并把任务拆成能力步骤")
             steps = await task_engine.make_plan(user_texts, llm_json)
             steps = task_engine.ensure_commodity_price_step(user_texts, steps)
-            if _wants_causal_analysis(user_texts[-1]):
-                steps = task_engine.ensure_causal_literature_step(True, user_texts, steps)
         if not steps:
             return None
 
@@ -1846,13 +1715,6 @@ async def _tool_task_chat(messages, status, progress_id, emit_delta):
             progress=progress,
             acquire=acquire,
         )
-        if _wants_causal_analysis(user_texts[-1]):
-            progress("正在登记因果关系", "只使用本轮工具真实返回的公开来源")
-            causal = await _persist_task_causal_links(
-                client, llm_json, user_texts[-1], result
-            )
-            if causal is not None:
-                result["causal_registration"] = causal
     result["model"] = status["model"]
     return result
 
@@ -2522,15 +2384,6 @@ async def _agent_orchestrated_chat_impl(messages, progress_id=None, on_event=Non
                             system_instruction_extra=(
                                 f"在 BioArk 系统中，你现在扮演{definition['name']}。{definition['instruction']}\n"
                                 f"本轮执行任务 ID：{execution_trace.current_task_id()}。\n"
-                                "因果关系是可选分析功能：用户明确要求因果分析、因果链、因果关系图、"
-                                "登记因果关系，或询问原因、机制、影响因素时，可调用 register_causal_relationships；"
-                                "普通问答默认不执行因果分析、不登记因果关系。"
-                                "只有本轮工具结果中确实出现公开 HTTPS 来源 URL 时才尝试登记，"
-                                "没有来源 URL 时不要调用该工具。"
-                                "登记时只有本轮工具结果中实际出现的公开来源 URL 才能作为证据；"
-                                "按来源提供研究设计、证据等级、验证状态和混杂控制分类。"
-                                "系统会按固定规则计算置信等级，不接受模型自行指定置信度；"
-                                "关联不能改写成因果，证据不足时不要登记。\n"
                                 f"总控分派的任务：{task}\n"
                                 "先完成任务，再给出可供总控引用的结论；"
                                 "允许你自行判断是否需要调用允许使用的 MCP 工具，不需要时直接作答。\n"
@@ -2745,17 +2598,13 @@ class GatewayHandler(SimpleHTTPRequestHandler):
                 self.send_error_json(HTTPStatus.INTERNAL_SERVER_ERROR, str(exc))
             return
         task_match = re.fullmatch(
-            r"/api/tasks/([A-Za-z0-9_-]{1,64})/(execution|causal-graph)",
+            r"/api/tasks/([A-Za-z0-9_-]{1,64})/execution",
             parsed.path,
         )
         if task_match:
-            task_id, view = task_match.groups()
+            task_id = task_match.group(1)
             try:
-                payload = (
-                    execution_trace.get_task_execution(task_id)
-                    if view == "execution"
-                    else execution_trace.get_causal_graph(task_id)
-                )
+                payload = execution_trace.get_task_execution(task_id)
                 if payload is None:
                     self.send_error_json(HTTPStatus.NOT_FOUND, "Execution task not found.")
                 else:

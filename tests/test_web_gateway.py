@@ -663,84 +663,6 @@ class OllamaToolCallingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("mcp_many_tools__tool_0", exposed_names)
         self.assertNotIn("mcp_many_tools__tool_19", exposed_names)
 
-    async def test_causal_registration_is_always_exposed_to_specialists(self):
-        requests = []
-
-        class FakeResponse:
-            is_error = False
-
-            def json(self):
-                return {
-                    "message": {"role": "assistant", "content": "完成。"},
-                    "model": "qwen3.5:9b",
-                }
-
-        class FakeClient:
-            def __init__(self, **_kwargs):
-                pass
-
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *_args):
-                return False
-
-            async def post(self, _url, **kwargs):
-                requests.append(kwargs["json"])
-                return FakeResponse()
-
-        async def ollama_ready():
-            return {
-                "available": True,
-                "model_available": True,
-                "model": "qwen3.5:9b",
-                "base_url": "http://127.0.0.1:11434",
-            }
-
-        servers = {
-            "main": {"id": "main", "name": "Main", "enabled": True},
-            "resource-expansion-agents": {
-                "id": "resource-expansion-agents",
-                "name": "Expansion",
-                "enabled": True,
-            },
-        }
-
-        async def list_tools(server):
-            if server["id"] == "main":
-                names = [f"tool_{index}" for index in range(20)]
-            else:
-                names = [f"expansion_{index}" for index in range(16)]
-                names.append("register_causal_relationships")
-            return [
-                {
-                    "name": name,
-                    "description": "tool",
-                    "inputSchema": {"type": "object", "properties": {}},
-                }
-                for name in names
-            ]
-
-        # Agent 的白名单故意不包含因果工具所在的服务，模拟它排在工具列表第 17 位
-        # 且工具总数超过上限的情形；过去这会让模型永远看不到登记入口。
-        with (
-            patch.object(web_gateway, "ollama_status", side_effect=ollama_ready),
-            patch.object(web_gateway, "load_servers", return_value=servers),
-            patch.object(web_gateway, "mcp_list_tools", side_effect=list_tools),
-            patch("httpx.AsyncClient", FakeClient),
-        ):
-            await web_gateway.ollama_chat(
-                [{"role": "user", "content": "请分析因果关系"}],
-                agent_id="internet-research",
-                allowed_domains=("main",),
-            )
-
-        exposed = [item["function"]["name"] for item in requests[0]["tools"]]
-        self.assertIn(
-            "mcp_resource_expansion_agents__register_causal_relationships", exposed
-        )
-        self.assertEqual(len(exposed), web_gateway.MAX_AGENT_TOOLS)
-
     async def test_discovers_tools_from_every_enabled_server_in_shared_pool(self):
         requests = []
 
@@ -1174,33 +1096,6 @@ class OllamaToolCallingTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(requests[1]["messages"][3]["role"], "tool")
         call_tool_mock.assert_awaited_once()
-
-
-class CausalRegistrationTests(unittest.TestCase):
-    def test_causal_request_detection(self):
-        self.assertTrue(web_gateway._wants_causal_analysis("请分析因果关系并登记"))
-        self.assertTrue(web_gateway._wants_causal_analysis("What causes memory decline?"))
-        self.assertFalse(web_gateway._wants_causal_analysis("查一下今天的天气"))
-
-    def test_causal_literature_step_is_prepended(self):
-        import task_engine
-
-        steps = task_engine.ensure_causal_literature_step(
-            True, ["睡眠不足对记忆的影响"], None
-        )
-        self.assertEqual(steps[0]["tool"], "search_europe_pmc")
-        self.assertEqual(steps[0]["capability"], "cap.bio.literature")
-
-    def test_existing_literature_step_is_not_duplicated(self):
-        import task_engine
-
-        original = [
-            {"tool": "search_crossref", "capability": "cap.bio.literature", "goal": "x"}
-        ]
-        self.assertEqual(
-            task_engine.ensure_causal_literature_step(True, ["问题"], original),
-            original,
-        )
 
 
 class MasterRoutingPromptTests(unittest.TestCase):
@@ -2456,7 +2351,6 @@ class AgentOrchestrationTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, specialist_prompt)
-        self.assertIn("普通问答默认不执行因果分析", specialist_prompt)
         self.assertEqual(len(requests), 2)
 
     async def test_master_can_answer_without_dispatching_agents(self):

@@ -1,4 +1,4 @@
-"""Persistent, privacy-filtered execution and causal evidence records."""
+"""Persistent, privacy-filtered execution evidence records."""
 
 import contextvars
 import hashlib
@@ -59,47 +59,6 @@ _FREE_TEXT_KEYS = (
     "description",
     "input",
 )
-_STUDY_DESIGN_WEIGHTS = {
-    "systematic_review_meta_analysis": 4,
-    "randomized_controlled_trial": 4,
-    "cohort_study": 3,
-    "case_control_study": 2,
-    "cross_sectional_study": 1,
-    "ecological_study": 1,
-    "mechanistic_study": 1,
-    "case_series": 1,
-    "expert_opinion": 0,
-    "unknown": 0,
-}
-_EVIDENCE_GRADE_WEIGHTS = {
-    "high": 3,
-    "moderate": 2,
-    "low": 1,
-    "very_low": 0,
-    "unknown": 0,
-}
-_VALIDATION_WEIGHTS = {
-    "independently_replicated": 2,
-    "single_study": 0,
-    "not_validated": -2,
-    "unknown": -1,
-}
-_CONFOUNDER_WEIGHTS = {
-    "adequate": 1,
-    "partial": 0,
-    "inadequate": -1,
-    "unknown": -1,
-}
-_CAUSAL_RELATIONS = {
-    "may_increase",
-    "may_decrease",
-    "may_cause",
-    "associated_with",
-    "may_prevent",
-    "mediated_by",
-    "uncertain",
-}
-
 
 @dataclass
 class _TaskContext:
@@ -190,21 +149,6 @@ def initialize_schema() -> None:
                 first_seen_at TEXT NOT NULL,
                 UNIQUE(task_id, source_url)
             );
-            CREATE TABLE IF NOT EXISTS causal_relationships (
-                relation_id TEXT PRIMARY KEY,
-                task_id TEXT NOT NULL REFERENCES execution_tasks(task_id),
-                cause TEXT NOT NULL,
-                effect TEXT NOT NULL,
-                relation TEXT NOT NULL,
-                mechanism TEXT NOT NULL,
-                evidence_ids_json TEXT NOT NULL,
-                confidence_level TEXT NOT NULL,
-                confidence_basis_json TEXT NOT NULL,
-                confounders_json TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_causal_relationships_task
-                ON causal_relationships(task_id, created_at);
             """
         )
 
@@ -664,6 +608,17 @@ def get_task_execution(task_id: str, admin: bool = False) -> dict | None:
     }
 
 
+def get_task_sources(task_id: str) -> list[dict]:
+    initialize_schema()
+    with _connect() as conn:
+        rows = conn.execute(
+            """SELECT source_url, source_tool FROM execution_evidence
+               WHERE task_id = ? ORDER BY source_host, source_url LIMIT 30""",
+            (task_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def get_admin_execution_events(task_id: str | None = None, limit: int = 500) -> list[dict]:
     initialize_schema()
     safe_limit = min(max(int(limit), 1), 1000)
@@ -704,204 +659,3 @@ def get_admin_execution_events(task_id: str | None = None, limit: int = 500) -> 
     return events[:safe_limit]
 
 
-def _confidence_for(evidence: list[dict]) -> tuple[str, dict]:
-    scores = []
-    hosts = set()
-    for item in evidence:
-        parts = urlsplit(item["source_url"])
-        hosts.add((parts.hostname or "").lower())
-        scores.append(
-            _STUDY_DESIGN_WEIGHTS[item["study_design"]]
-            + _EVIDENCE_GRADE_WEIGHTS[item["evidence_grade"]]
-            + _VALIDATION_WEIGHTS[item["validation"]]
-            + _CONFOUNDER_WEIGHTS[item["confounder_control"]]
-        )
-    mean_score = sum(scores) / len(scores)
-    independence_bonus = min(max(len(hosts) - 1, 0), 1)
-    final_score = mean_score + independence_bonus
-    if final_score >= 7:
-        level = "high"
-    elif final_score >= 5:
-        level = "moderate"
-    elif final_score >= 3:
-        level = "low"
-    else:
-        level = "very_low"
-    return level, {
-        "rubric_version": "bioark-causal-evidence-v1",
-        "study_design": sorted({item["study_design"] for item in evidence}),
-        "evidence_grade": sorted({item["evidence_grade"] for item in evidence}),
-        "validation": sorted({item["validation"] for item in evidence}),
-        "confounder_control": sorted(
-            {item["confounder_control"] for item in evidence}
-        ),
-        "distinct_source_host_count": len(hosts),
-        "rule": (
-            "Deterministic ordinal rubric using declared study design, evidence grade, "
-            "validation, confounder control, and source-host diversity; not causal proof."
-        ),
-    }
-
-
-def register_causal_relationships(task_id: str, relationships: list[dict]) -> list[dict]:
-    if not isinstance(task_id, str) or not _TASK_ID_PATTERN.fullmatch(task_id):
-        raise ValueError("A valid execution task_id is required.")
-    if not isinstance(relationships, list) or not relationships or len(relationships) > 30:
-        raise ValueError("Provide 1 to 30 causal relationships.")
-    initialize_schema()
-    with _connect() as conn:
-        task = conn.execute(
-            "SELECT 1 FROM execution_tasks WHERE task_id = ?", (task_id,)
-        ).fetchone()
-        if task is None:
-            raise ValueError("The execution task does not exist.")
-
-        created = []
-        for item in relationships:
-            if not isinstance(item, dict):
-                raise ValueError("Each causal relationship must be an object.")
-            if not all(isinstance(item.get(field), str) for field in ("cause", "effect", "mechanism")):
-                raise ValueError("cause, effect, and mechanism must be text.")
-            cause = redact_text(item["cause"].strip(), 240)
-            effect = redact_text(item["effect"].strip(), 240)
-            relation = item.get("relation")
-            mechanism = redact_text(item["mechanism"].strip(), 1000)
-            confounders = item.get("confounders", [])
-            evidence_items = item.get("evidence", [])
-            if not cause or not effect or not mechanism:
-                raise ValueError("cause, effect, and mechanism are required.")
-            if not isinstance(relation, str) or relation not in _CAUSAL_RELATIONS:
-                raise ValueError(f"Unsupported causal relation: {relation}")
-            if not isinstance(confounders, list) or len(confounders) > 30:
-                raise ValueError("confounders must be a list of at most 30 items.")
-            if any(not isinstance(value, str) or not value.strip() for value in confounders):
-                raise ValueError("Each confounder must be non-empty text.")
-            if not isinstance(evidence_items, list) or not evidence_items or len(evidence_items) > 30:
-                raise ValueError("At least one evidence assessment is required.")
-
-            validated_evidence = []
-            evidence_ids = []
-            seen_evidence_ids = set()
-            for assessment in evidence_items:
-                if not isinstance(assessment, dict):
-                    raise ValueError("Each evidence assessment must be an object.")
-                source_url = _safe_url(str(assessment.get("source_url", "")))
-                if not source_url:
-                    raise ValueError("Evidence must be a public HTTPS source URL.")
-                evidence_row = conn.execute(
-                    """SELECT evidence_id, source_url, source_host, source_tool
-                       FROM execution_evidence WHERE task_id = ? AND source_url = ?""",
-                    (task_id, source_url),
-                ).fetchone()
-                if evidence_row is None:
-                    raise ValueError(
-                        "Evidence must be a source URL returned by a tool in this task."
-                    )
-                if evidence_row["evidence_id"] in seen_evidence_ids:
-                    continue
-                seen_evidence_ids.add(evidence_row["evidence_id"])
-                enum_fields = {
-                    "study_design": _STUDY_DESIGN_WEIGHTS,
-                    "evidence_grade": _EVIDENCE_GRADE_WEIGHTS,
-                    "validation": _VALIDATION_WEIGHTS,
-                    "confounder_control": _CONFOUNDER_WEIGHTS,
-                }
-                normalized = {}
-                for field, choices in enum_fields.items():
-                    value = assessment.get(field, "unknown")
-                    if not isinstance(value, str) or value not in choices:
-                        raise ValueError(f"Unsupported {field}: {value}")
-                    normalized[field] = value
-                validated_evidence.append(
-                    {
-                        **normalized,
-                        "source_url": evidence_row["source_url"],
-                    }
-                )
-                evidence_ids.append(evidence_row["evidence_id"])
-
-            confidence, confidence_basis = _confidence_for(validated_evidence)
-            relation_id = "causal_" + uuid.uuid4().hex
-            clean_confounders = [
-                redact_text(value, 160)
-                for value in confounders
-            ]
-            conn.execute(
-                """INSERT INTO causal_relationships
-                   (relation_id, task_id, cause, effect, relation, mechanism,
-                    evidence_ids_json, confidence_level, confidence_basis_json,
-                    confounders_json, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    relation_id,
-                    task_id,
-                    cause,
-                    effect,
-                    relation,
-                    mechanism,
-                    json.dumps(evidence_ids),
-                    confidence,
-                    json.dumps(confidence_basis, ensure_ascii=False),
-                    json.dumps(clean_confounders, ensure_ascii=False),
-                    _now(),
-                ),
-            )
-            created.append(
-                {
-                    "relation_id": relation_id,
-                    "cause": cause,
-                    "effect": effect,
-                    "relation": relation,
-                    "confidence_level": confidence,
-                    "evidence_ids": evidence_ids,
-                    "confidence_basis": confidence_basis,
-                }
-            )
-    return created
-
-
-def get_causal_graph(task_id: str) -> dict | None:
-    initialize_schema()
-    with _connect() as conn:
-        task = conn.execute(
-            "SELECT task_id, status FROM execution_tasks WHERE task_id = ?",
-            (task_id,),
-        ).fetchone()
-        if task is None:
-            return None
-        rows = conn.execute(
-            """SELECT relation_id, cause, effect, relation, mechanism,
-                      evidence_ids_json, confidence_level, confidence_basis_json,
-                      confounders_json, created_at
-               FROM causal_relationships WHERE task_id = ? ORDER BY created_at""",
-            (task_id,),
-        ).fetchall()
-        relationships = []
-        for row in rows:
-            evidence_ids = json.loads(row["evidence_ids_json"])
-            evidence = []
-            if evidence_ids:
-                placeholders = ",".join("?" for _ in evidence_ids)
-                evidence_rows = conn.execute(
-                    f"""SELECT evidence_id, source_url, source_tool, first_seen_at
-                        FROM execution_evidence
-                        WHERE task_id = ? AND evidence_id IN ({placeholders})""",
-                    (task_id, *evidence_ids),
-                ).fetchall()
-                evidence = [dict(item) for item in evidence_rows]
-            relationships.append(
-                {
-                    "relation_id": row["relation_id"],
-                    "cause": row["cause"],
-                    "effect": row["effect"],
-                    "relation": row["relation"],
-                    "mechanism": row["mechanism"],
-                    "evidence_ids": evidence_ids,
-                    "evidence": evidence,
-                    "confidence_level": row["confidence_level"],
-                    "confidence_basis": json.loads(row["confidence_basis_json"]),
-                    "confounders": json.loads(row["confounders_json"]),
-                    "created_at": row["created_at"],
-                }
-            )
-    return {"task": dict(task), "relationships": relationships}
