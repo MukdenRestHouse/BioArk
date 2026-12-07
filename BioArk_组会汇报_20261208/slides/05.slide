@@ -1,0 +1,33 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0 }}>
+  <Box style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 10, background: '#1E4FA8' }} />
+  <Box style={{ position: 'absolute', left: 60, top: 54, width: 1160, height: 78, flexDirection: 'column', gap: 6 }}>
+    <Text style={{ fontSize: 36, fontWeight: 'bold', color: '#0E3F8C' }}>02　检索、呈现与工程稳定性</Text>
+    <Text style={{ fontSize: 18, color: '#4A5568' }}>能力之外，回答的可读性与系统的可启动性也做了针对性改进</Text>
+  </Box>
+  <Box style={{ position: 'absolute', left: 60, top: 140, width: 1160, height: 1, background: '#D6DCE5' }} />
+
+  <Box style={{ position: 'absolute', left: 60, top: 162, width: 1160, height: 428, flexDirection: 'column', gap: 16 }}>
+    {[
+      { no: '01', title: '文献三源检索', desc: 'Europe PMC、Crossref、OpenAlex 提供论文标题、摘要与公开来源链接。回答只引用工具结果里出现的数字，来源链接自动附在末尾。' },
+      { no: '02', title: '公开页面与目录读取', desc: 'read_public_page 提取公开页面纯文本；GitHub / GitLab / Hugging Face / Zenodo 固定目录检索，不接全网爬虫。' },
+      { no: '03', title: 'Markdown 渲染', desc: '助手回复支持粗体、列表、代码块、表格与链接，流式输出同步渲染；渲染前做 HTML 转义，避免脚本注入。' },
+      { no: '04', title: '启动器自愈与解释器自检', desc: '启动脚本从源码读取 API 版本，旧版网关自动清理重建；网关检测无 mcp 包的解释器时切回项目 .venv，健康接口公开运行环境。' },
+    ].map((item, idx) => (
+      <Box key={idx} style={{ height: 95, flexDirection: 'row', gap: 20, alignItems: 'center', padding: 18, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, borderLeftWidth: 4, borderLeftColor: '#1E4FA8' }}>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', width: 66 }}>{item.no}</Text>
+        <Box style={{ flex: 1, flexDirection: 'column', gap: 6 }}>
+          <Text style={{ fontSize: 23, fontWeight: 'bold', color: '#1A2230' }}>{item.title}</Text>
+          <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.45 }}>{item.desc}</Text>
+        </Box>
+      </Box>
+    ))}
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 606, width: 1160, height: 46, background: '#E8EFF8', borderRadius: 8, padding: 12, justifyContent: 'center' }}>
+    <Text style={{ fontSize: 20, color: '#0E3F8C', fontWeight: 'bold' }}>这些改进解决的是"回答能否被核验、页面能否稳定打开"；价格预测的问题在数据层面，不在工程层面。</Text>
+  </Box>
+  <Box style={{ position: 'absolute', left: 60, bottom: 26, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 15, color: '#4A5568' }}>BioArk · 组会汇报</Text>
+    <Text style={{ fontSize: 15, color: '#1E4FA8' }}>05 / 08</Text>
+  </Box>
+</Slide>

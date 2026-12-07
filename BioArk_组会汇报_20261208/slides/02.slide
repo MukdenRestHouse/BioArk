@@ -1,0 +1,28 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0 }}>
+  <Box style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 10, background: '#1E4FA8' }} />
+  <Box style={{ position: 'absolute', left: 60, top: 54, width: 1160, height: 62, flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+    <Text style={{ fontSize: 36, fontWeight: 'bold', color: '#0E3F8C' }}>目录</Text>
+    <Text style={{ fontSize: 18, color: '#8B97A8' }}>CONTENTS</Text>
+  </Box>
+  <Box style={{ position: 'absolute', left: 60, top: 124, width: 1160, height: 1, background: '#D6DCE5' }} />
+  <Box style={{ position: 'absolute', left: 60, top: 162, width: 1160, flexDirection: 'column', gap: 24 }}>
+    {[
+      { no: '01', title: '近期改进总览', desc: '12/1–12/8 代码增量、测试与 API 版本，把"能用"变成"可核验"' },
+      { no: '02', title: '能力闭环如何形成', desc: '规划 → 找工具 → 调用 → 校验 → 汇总，以及检索与界面改进' },
+      { no: '03', title: '原料价格预测的困难', desc: '供应商只给规格与询价入口，历史价在商业数据库，缺少可合规公开序列' },
+      { no: '04', title: '已落地的应对与下一步', desc: '世界银行基准、供应商目录快照、本地价格档案三级策略与 35 日门槛' },
+    ].map((item, idx) => (
+      <Box key={idx} style={{ height: 108, flexDirection: 'row', alignItems: 'center', gap: 28, padding: 20, background: idx === 2 ? '#E8EFF8' : '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8 }}>
+        <Text style={{ fontSize: 46, fontWeight: 'bold', color: idx === 2 ? '#D9534F' : '#1E4FA8', width: 92 }}>{item.no}</Text>
+        <Box style={{ flex: 1, flexDirection: 'column', gap: 8 }}>
+          <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1A2230' }}>{item.title}</Text>
+          <Text style={{ fontSize: 19, color: '#4A5568', lineHeight: 1.5 }}>{item.desc}</Text>
+        </Box>
+      </Box>
+    ))}
+  </Box>
+  <Box style={{ position: 'absolute', left: 60, bottom: 32, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 15, color: '#4A5568' }}>BioArk · 组会汇报</Text>
+    <Text style={{ fontSize: 15, color: '#1E4FA8' }}>02 / 08</Text>
+  </Box>
+</Slide>

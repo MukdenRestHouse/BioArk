@@ -1,0 +1,48 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0 }}>
+  <Box style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 10, background: '#1E4FA8' }} />
+  <Box style={{ position: 'absolute', left: 60, top: 54, width: 1160, height: 78, flexDirection: 'column', gap: 6 }}>
+    <Text style={{ fontSize: 36, fontWeight: 'bold', color: '#0E3F8C' }}>04　已落地的三级应对</Text>
+    <Text style={{ fontSize: 18, color: '#4A5568' }}>按数据可得性分层：有历史序列就预测，没有就给快照，再没有就说明缺口</Text>
+  </Box>
+  <Box style={{ position: 'absolute', left: 60, top: 140, width: 1160, height: 1, background: '#D6DCE5' }} />
+
+  <Box style={{ position: 'absolute', left: 60, top: 164, width: 756, height: 420, flexDirection: 'column', gap: 14 }}>
+    {[
+      { no: 'L1', title: '大宗商品：世界银行 Pink Sheet', desc: '动态读取公开月度工作簿，明确匹配商品系列后用滚动回测给出区间情景，并标注"国际名义美元基准、非采购价"。', tag: '有历史序列 → 统计预测', color: '#1E4FA8' },
+      { no: 'L2', title: '科研试剂：供应商公开目录快照', desc: 'TargetMol 中美站与 MedChemExpress 全球站按地区、币种、包装整理公开标价；按每毫克归一化给出价格区间，注明不代表成交价。', tag: '只有快照 → 当前区间', color: '#3D7BD9' },
+      { no: 'L3', title: '本地价格档案：观测累积', desc: '每次报价写入 SQLite，按产品、供应商、地区、包装、币种去重；累计到 35 个观测日后才自动启用同一套滚动回测预测器。', tag: '历史不足 → 如实降级', color: '#0E3F8C' },
+    ].map((item, idx) => (
+      <Box key={idx} style={{ height: 130, flexDirection: 'row', gap: 16, alignItems: 'center', padding: 18, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8 }}>
+        <Box style={{ width: 56, height: 56, borderRadius: 8, background: item.color, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#FFFFFF' }}>{item.no}</Text>
+        </Box>
+        <Box style={{ flex: 1, flexDirection: 'column', gap: 6 }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>{item.title}</Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.45 }}>{item.desc}</Text>
+          <Text style={{ fontSize: 15, color: item.color, fontWeight: 'bold' }}>{item.tag}</Text>
+        </Box>
+      </Box>
+    ))}
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 848, top: 164, width: 372, height: 424, flexDirection: 'column', gap: 12 }}>
+    <Box style={{ height: 193, background: '#E8EFF8', border: '1px solid #D6DCE5', borderRadius: 8, padding: 18, flexDirection: 'column', gap: 8 }}>
+      <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#0E3F8C' }}>当前档案状态</Text>
+      <Text style={{ fontSize: 58, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1 }}>22</Text>
+      <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.5 }}>条观测；门槛 35 个观测日，当前 insufficient_history，不生成趋势。</Text>
+    </Box>
+    <Box style={{ height: 219, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: 18, flexDirection: 'column', gap: 10 }}>
+      <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#0E3F8C' }}>边界与如实标注</Text>
+      <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.55 }}>来源失败写入 source_errors；无公开标价时不编造价格。所有结果附来源链接与限制说明，由用户核对实时库存与报价。</Text>
+      <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.55 }}>目录价仅供科研用途，不代替药用/食品级认证、批量合同或到岸成本。</Text>
+    </Box>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 600, width: 1160, height: 50, background: '#1E4FA8', borderRadius: 8, padding: 12, justifyContent: 'center' }}>
+    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#FFFFFF' }}>核心判断：把"没有数据"变成可核查的状态和逐步累积的观测，而不是伪装成预测。</Text>
+  </Box>
+  <Box style={{ position: 'absolute', left: 60, bottom: 24, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 15, color: '#4A5568' }}>BioArk · 组会汇报</Text>
+    <Text style={{ fontSize: 15, color: '#1E4FA8' }}>07 / 08</Text>
+  </Box>
+</Slide>

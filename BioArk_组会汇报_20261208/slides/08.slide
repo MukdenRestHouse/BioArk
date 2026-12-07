@@ -1,0 +1,42 @@
+<Slide style={{ width: 1280, height: 720, background: '#0E3F8C', padding: 0 }}>
+  <Box style={{ position: 'absolute', left: 0, top: 0, width: 12, height: 720, background: '#FFC107' }} />
+  <Box style={{ position: 'absolute', left: 86, top: 78, width: 1100, flexDirection: 'column', gap: 10 }}>
+    <Text style={{ fontSize: 18, color: '#A9C6EE', letterSpacing: 2, fontWeight: 'bold' }}>CONCLUSION &amp; NEXT STEPS</Text>
+    <Text style={{ fontSize: 50, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.2 }}>结论与下一步</Text>
+    <Text style={{ fontSize: 21, color: '#C8D9F0', lineHeight: 1.5 }}>能力闭环已经成型；价格预测的问题在数据，不在模型。</Text>
+  </Box>
+  <Box style={{ position: 'absolute', left: 86, top: 224, width: 1100, height: 2, background: '#3D7BD9' }} />
+
+  <Box style={{ position: 'absolute', left: 86, top: 254, width: 528, flexDirection: 'column', gap: 16 }}>
+    <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#FFC107' }}>结论</Text>
+    {[
+      '系统从工具调用升级为有边界的能力闭环：规划、调用、校验、汇总都在受控范围内。',
+      '284 项测试与 API v21 的运行环境自检，保证了工程层面的稳定。',
+      '价格预测严格区分基准价、目录快照与统计预测；没有公开历史序列时如实降级。',
+    ].map((text, idx) => (
+      <Box key={idx} style={{ minHeight: 96, padding: 18, background: '#1E4FA8', borderRadius: 8, flexDirection: 'row', gap: 14 }}>
+        <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#FFC107' }}>{idx + 1}</Text>
+        <Text style={{ fontSize: 19, color: '#FFFFFF', lineHeight: 1.55 }}>{text}</Text>
+      </Box>
+    ))}
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 658, top: 254, width: 528, flexDirection: 'column', gap: 16 }}>
+    <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#FFC107' }}>下一步</Text>
+    {[
+      '持续累积同一产品的公开目录报价，让本地价格档案跨过 35 个观测日的预测门槛。',
+      '争取机构数据授权或合规合作数据源，补齐原料与试剂的历史价格序列。',
+      '保留基准价与采购价的区分，不让目录价被误读为批量成交价。',
+    ].map((text, idx) => (
+      <Box key={idx} style={{ minHeight: 96, padding: 18, background: '#1E4FA8', borderRadius: 8, flexDirection: 'row', gap: 14 }}>
+        <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#FFC107' }}>{idx + 1}</Text>
+        <Text style={{ fontSize: 19, color: '#FFFFFF', lineHeight: 1.55 }}>{text}</Text>
+      </Box>
+    ))}
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 86, bottom: 46, width: 1100, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 16, color: '#A9C6EE' }}>BioArk · 组会汇报</Text>
+    <Text style={{ fontSize: 16, color: '#A9C6EE' }}>2026-12-08</Text>
+  </Box>
+</Slide>

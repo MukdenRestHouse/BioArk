@@ -1,0 +1,47 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0 }}>
+  <Box style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 10, background: '#1E4FA8' }} />
+  <Box style={{ position: 'absolute', left: 60, top: 54, width: 1160, height: 78, flexDirection: 'column', gap: 6 }}>
+    <Text style={{ fontSize: 36, fontWeight: 'bold', color: '#0E3F8C' }}>02　能力闭环如何形成</Text>
+    <Text style={{ fontSize: 18, color: '#4A5568' }}>通用任务引擎：规划、调用、校验、汇总都在受控范围内</Text>
+  </Box>
+  <Box style={{ position: 'absolute', left: 60, top: 140, width: 1160, height: 1, background: '#D6DCE5' }} />
+
+  <Box style={{ position: 'absolute', left: 60, top: 164, width: 1160, height: 210, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    {[
+      { no: '1', title: '规划', desc: '本地 9B 模型<br />直接答或最多 4 步', color: '#1E4FA8' },
+      { no: '2', title: '找工具', desc: '从受控能力目录<br />选择已登记工具', color: '#3D7BD9' },
+      { no: '3', title: '调用', desc: 'mcp_tool 或<br />只读 http_get', color: '#3D7BD9' },
+      { no: '4', title: '校验', desc: '错误/空值检查<br />缺参数自动重试', color: '#1E4FA8' },
+      { no: '5', title: '汇总', desc: '只用工具返回的<br />数字与来源', color: '#0E3F8C' },
+    ].map((item, idx) => (
+      <Box key={idx} style={{ flex: 1, height: 186, flexDirection: 'column', gap: 10 }}>
+        <Box style={{ height: 186, background: '#F0F5FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 14, flexDirection: 'column', gap: 10 }}>
+          <Box style={{ width: 36, height: 36, borderRadius: 18, background: item.color, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#FFFFFF' }}>{item.no}</Text>
+          </Box>
+          <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1A2230' }}>{item.title}</Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.5 }}>{item.desc}</Text>
+        </Box>
+      </Box>
+    ))}
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 384, width: 564, height: 216, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20, flexDirection: 'column', gap: 10 }}>
+    <Text style={{ fontSize: 25, fontWeight: 'bold', color: '#0E3F8C' }}>调用绑定：两种受控接口</Text>
+    <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.55 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>mcp_tool</span> 15 个内置工具；<span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>http_get</span> 声明式只读 GET。8 个绑定已真实请求验证：UniProt、ChEMBL、PubChem、openFDA、Ensembl、UN Comtrade。</Text>
+    <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.5 }}>仅公网 HTTPS；禁 IP、凭据、非 443 端口；不执行生成代码。</Text>
+  </Box>
+  <Box style={{ position: 'absolute', left: 656, top: 384, width: 564, height: 216, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20, flexDirection: 'column', gap: 10 }}>
+    <Text style={{ fontSize: 25, fontWeight: 'bold', color: '#0E3F8C' }}>缺工具自动接入：验证才登记</Text>
+    <Text style={{ fontSize: 19, color: '#1A2230', lineHeight: 1.55 }}>读官方文档与 API 页 → 9B 写 GET 规格 → 结构校验 → 主机必须在文档中 → 真实调用返回非空 JSON 才登记。</Text>
+    <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.5 }}>失败来源 7 天内不再重试；每任务最多接入 1 次。</Text>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 614, width: 1160, height: 44, background: '#1E4FA8', borderRadius: 8, padding: 12, justifyContent: 'center' }}>
+    <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#FFFFFF' }}>规划步骤全部失败时回退到原主 Agent 链路；主体未匹配不编造，直接请用户确认。</Text>
+  </Box>
+  <Box style={{ position: 'absolute', left: 60, bottom: 26, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 15, color: '#4A5568' }}>BioArk · 组会汇报</Text>
+    <Text style={{ fontSize: 15, color: '#1E4FA8' }}>04 / 08</Text>
+  </Box>
+</Slide>
