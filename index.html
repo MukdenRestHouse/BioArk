@@ -45,7 +45,6 @@
   .header .stat b{font-size:16px; color:var(--txt);}
   .header .stat span{display:block; font-size:10px; color:var(--dim);}
   .header .actions{display:flex;gap:8px;}
-  .header .actions button:not(#workspace-toggle-button):not(#tool-ontology-button){display:none}
   .btn{background:var(--panel2); border:1px solid var(--line); color:var(--txt); padding:7px 14px;
     border-radius:8px; font-size:12px; cursor:pointer; transition:.2s;}
   .btn:hover{border-color:var(--accent); color:#fff;}
@@ -657,6 +656,8 @@
     <div class="util-bars" id="util-bars"></div>
     <h5>按接入等级分布</h5>
     <table class="util-table" id="util-grade-table"><tbody></tbody></table>
+    <h5>按一级领域 × 接入等级分布</h5>
+    <div id="util-domain-wrap" style="max-height:200px;overflow:auto"><table class="util-table" id="util-domain-table"><tbody></tbody></table></div>
     <h5>自然语言找资源</h5>
     <div class="util-search">
       <input id="util-search-input" placeholder="例如：全球地震监测 API / 药物分子对接 / 气候指数遥感" onkeydown="if(event.key==='Enter')searchUtilityResources()">
@@ -1129,15 +1130,24 @@ async function triggerOntologyUpdate(){
   }
 }
 const UTIL_GRADE_COLORS={L3_verified_live:'#22c55e',L2_api_endpoint_known:'#38bdf8',L1_installable_library:'#a78bfa',L0_reference_only:'#64748b',Lx_unknown:'#f59e0b'};
+const UTIL_GRADE_LABELS={L3_verified_live:'L3 已接通',L2_api_endpoint_known:'L2 API 候选',L1_installable_library:'L1 可安装库',L0_reference_only:'L0 仅参考',Lx_unknown:'待核验'};
+function utilGradeLabel(code){return UTIL_GRADE_LABELS[code]||code||'未知';}
 function showResourceUtil(){
   document.getElementById("resource-util-overlay").classList.add("show");
   refreshResourceUtil();
 }
 function hideResourceUtil(){document.getElementById("resource-util-overlay").classList.remove("show");}
-function renderUtilGradeTable(grades){
+function renderUtilGradeTable(grades,total){
+  const denom=total||619;
   const body=document.querySelector('#util-grade-table tbody');
-  body.innerHTML=grades.map(g=>`<tr><td>${g.grade}</td><td>${g.count}</td><td>${g.meaning}</td></tr>`).join('');
-  document.getElementById('util-bars').innerHTML=grades.map(g=>`<div class="util-bar" title="${g.grade}: ${g.count}" style="width:${g.count/619*100}%;background:${UTIL_GRADE_COLORS[g.grade]||'#94a3b8'}"></div>`).join('');
+  body.innerHTML=grades.map(g=>`<tr><td>${utilGradeLabel(g.grade)}</td><td>${g.count}</td><td>${g.meaning}</td></tr>`).join('');
+  document.getElementById('util-bars').innerHTML=grades.map(g=>`<div class="util-bar" title="${utilGradeLabel(g.grade)}: ${g.count}" style="width:${g.count/denom*100}%;background:${UTIL_GRADE_COLORS[g.grade]||'#94a3b8'}"></div>`).join('');
+}
+function renderUtilDomainTable(rows,total){
+  const el=document.getElementById('util-domain-table');
+  if(!el) return;
+  const cells=(rows||[]).map(r=>`<tr><td>${r.domain_code||''} ${r.domain_name||''}</td><td>${utilGradeLabel(r.integration_grade)}</td><td>${r.count}</td></tr>`).join('');
+  el.innerHTML='<thead><tr><th>一级领域</th><th>接入等级</th><th>数量</th></tr></thead><tbody>'+cells+'</tbody>';
 }
 function renderUtilCapTable(rows){
   document.querySelector('#util-cap-table tbody').innerHTML=rows.map(c=>`<tr><td>${c.capability_id}</td><td>${c.capability_name}</td><td>${c.mapped_resource_count}</td></tr>`).join('');
@@ -1154,8 +1164,9 @@ async function refreshResourceUtil(){
     document.getElementById('util-kpis').innerHTML=[
       [util.total_resources,'目录资源总数'],[util.capability_mapped_resources,'已映射能力'],
       [live,'已接通真实工具'],[api,'API 待接入候选'],
-    ].map(x=>`<div class="util-kpi"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
-    renderUtilGradeTable(util.grades);
+    ].map(x=>`<div class="util-kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+    renderUtilGradeTable(util.grades,util.total_resources);
+    renderUtilDomainTable(util.by_domain||[],util.total_resources);
     const [caps,mcps]=await Promise.all([
       requestMcpGateway('/api/capability-domains'),
       requestMcpGateway('/api/planned-mcp-servers'),
@@ -1711,6 +1722,8 @@ function renderQwenConversationList(){
 function renderQwenConversation(){
   const conversation=qwenConversations.find(item=>item.id===activeQwenConversationId);
   const chat=document.getElementById("qwen-chat");
+  // 切换/初始化会话时关闭平滑滚动，直接定位到底部，避免长对话逐条触发动画导致滚动耗时
+  chat.style.scrollBehavior="auto";
   chat.replaceChildren();
   qwenMessages=conversation ? conversation.messages : [];
   document.getElementById("qwen-active-title").textContent=conversation?.title || "新对话";
@@ -1731,6 +1744,9 @@ function renderQwenConversation(){
     ));
   }
   renderQwenConversationList();
+  // 一次性跳到对话底部，下一帧恢复平滑滚动（不影响正常收发消息）
+  chat.scrollTop=chat.scrollHeight;
+  requestAnimationFrame(()=>{ chat.style.scrollBehavior=""; });
 }
 function initializeQwenConversations(){
   try{

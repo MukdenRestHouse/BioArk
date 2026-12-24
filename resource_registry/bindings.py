@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS invocation_bindings (
     verified_at TEXT,
     success_count INTEGER NOT NULL DEFAULT 0,
     failure_count INTEGER NOT NULL DEFAULT 0,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
     last_error TEXT NOT NULL DEFAULT '',
     last_used_at TEXT,
     created_at TEXT NOT NULL,
@@ -77,6 +78,14 @@ def _now() -> str:
 def initialize() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA_SQL)
+        columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(invocation_bindings)").fetchall()
+        }
+        if "consecutive_failures" not in columns:
+            conn.execute(
+                "ALTER TABLE invocation_bindings ADD COLUMN consecutive_failures INTEGER NOT NULL DEFAULT 0"
+            )
 
 
 def normalize_inputs(value: Any) -> list[dict[str, Any]]:
@@ -354,12 +363,19 @@ def bindings_for_capability(capability_id: str, limit: int = 6) -> list[dict[str
 
 
 def record_result(binding_id: str, success: bool, error: str = "") -> None:
-    """Update run statistics. Three failures in a row without any success disable a binding."""
+    """Update run statistics; three consecutive failures disable a binding.
+
+    A previously verified binding is also demoted to ``failed`` after three
+    consecutive runtime failures so a stale endpoint stops being preferred.
+    A later success restores ``verified``.
+    """
     now = _now()
+    initialize()
     with connect() as conn:
         if success:
             conn.execute(
                 """UPDATE invocation_bindings SET success_count = success_count + 1,
+                       consecutive_failures = 0,
                        status = 'verified', verified_at = ?, last_error = '', last_used_at = ?,
                        updated_at = ? WHERE binding_id = ?""",
                 (now, now, now, binding_id),
@@ -367,9 +383,10 @@ def record_result(binding_id: str, success: bool, error: str = "") -> None:
         else:
             conn.execute(
                 """UPDATE invocation_bindings SET failure_count = failure_count + 1,
+                       consecutive_failures = consecutive_failures + 1,
                        last_error = ?, last_used_at = ?, updated_at = ?,
-                       status = CASE WHEN success_count = 0 AND failure_count + 1 >= 3
-                                          AND origin = 'synthesized'
+                       status = CASE WHEN consecutive_failures + 1 >= 3
+                                          AND (origin = 'synthesized' OR status = 'verified')
                                      THEN 'failed' ELSE status END
                    WHERE binding_id = ?""",
                 (str(error)[:300], now, now, binding_id),

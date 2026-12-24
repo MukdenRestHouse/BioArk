@@ -25,6 +25,7 @@ import re
 from typing import Any, Awaitable, Callable
 
 from resource_registry import bindings as binding_store
+from resource_registry import execution_trace
 from resource_registry import ontology_base
 from resource_registry.db import connect
 
@@ -447,6 +448,42 @@ def unsupported_numbers(answer: str, evidence: Any) -> list[str]:
     return missing
 
 
+_CLAIM_IDENTIFIER_PATTERNS = (
+    ("pmid", re.compile(r"\bPMID\s*[:：]?\s*(\d{6,9})\b", re.IGNORECASE)),
+    ("doi", re.compile(r"\b10\.\d{4,9}/[^\s\"<>]+", re.IGNORECASE)),
+    ("nct", re.compile(r"\bNCT\d{8}\b", re.IGNORECASE)),
+    ("url", re.compile(r"https?://[^\s\"<>]+", re.IGNORECASE)),
+)
+
+
+def _evidence_text(evidence: Any) -> str:
+    try:
+        return json.dumps(evidence, ensure_ascii=False, default=str).lower()
+    except (TypeError, ValueError):
+        return str(evidence).lower()
+
+
+def claim_check(answer: str, evidence: Any) -> dict[str, list[str]]:
+    """Check answer figures and identifiers against tool evidence.
+
+    ``unsupported_numbers`` keeps the historical decimals/percentages rule;
+    identifiers (PMID, DOI, NCT, URL) are checked literally against the
+    serialized evidence so a fabricated citation is flagged as well.
+    """
+    haystack = _evidence_text(evidence)
+    identifiers: list[str] = []
+    for kind, pattern in _CLAIM_IDENTIFIER_PATTERNS:
+        for match in pattern.finditer(answer or ""):
+            token = (match.group(1) if kind in {"pmid", "nct"} else match.group(0)).rstrip(").,;，。；")
+            key = token.lower()
+            if key not in haystack and token not in identifiers:
+                identifiers.append(token)
+    return {
+        "unsupported_numbers": unsupported_numbers(answer, evidence),
+        "unsupported_identifiers": identifiers,
+    }
+
+
 def _source_urls(data: Any, found: list[str], depth: int = 0) -> None:
     if depth > 4 or len(found) >= 6:
         return
@@ -797,15 +834,35 @@ async def run_task(
         warnings.append("没有任何步骤取得数据；回答未经工具核验。")
     elif len(succeeded) < len(records):
         warnings.append(f"{len(records) - len(succeeded)} 个步骤未取得数据，结论可能不完整。")
-    unverified = unsupported_numbers(answer, [record["data"] for record in succeeded])
+    checks = claim_check(answer, [record["data"] for record in succeeded])
+    unverified = checks["unsupported_numbers"]
     if unverified and succeeded:
         warnings.append(
             "回答中的以下数字在工具返回的数据里找不到，请以来源为准："
             + "、".join(unverified[:6])
         )
+    unsupported_ids = checks["unsupported_identifiers"]
+    if unsupported_ids and succeeded:
+        warnings.append(
+            "回答中的以下标识在工具返回的数据里找不到，请核实："
+            + "、".join(unsupported_ids[:6])
+        )
     appendix = sources_section(records)
     if appendix:
         on_delta(appendix)
+    try:
+        active_task = execution_trace.current_task_id()
+        if active_task and succeeded:
+            for record in succeeded:
+                label = record.get("capability_name") or record.get("capability") or "步骤"
+                goal = record.get("goal") or ""
+                execution_trace.record_claim_evidence(active_task, f"{label}：{goal}".strip("："))
+                execution_trace.record_artifact(
+                    str(record.get("tool") or "task_engine"),
+                    json.dumps(record.get("data"), ensure_ascii=False, default=str),
+                )
+    except Exception:
+        pass
     return {
         "answer": answer + appendix,
         "tool_calls": tool_calls,

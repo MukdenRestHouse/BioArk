@@ -1,0 +1,52 @@
+id: data_availability_pricing
+name: 数据可得性判别（原料/试剂定价）
+description: 当用户询问原料、试剂、中间体的价格/成交价/现货价时使用。先查公开档案与报价，明确区分可得的公开报价与不可得的成交价序列，输出证据表与缺口说明。
+triggers:
+  keywords: ["价格", "报价", "成交价", "现货", "原料", "试剂", "中间体", "price", "quote", "cost"]
+inputs:
+  - name: product_query
+    required: true
+    description: 产品名称（中文/英文/别名）
+  - name: pack_size
+    required: false
+    description: 包装规格，如 10 mg / 1 g
+steps:
+  - id: archive_lookup
+    goal: 查询本地价格档案中该产品的历史公开报价
+    allowed_tools: ["resource-intelligence/price_archive_query", "internet-research/supplier_price_survey"]
+  - id: public_survey
+    goal: 在公开页面/目录中检索当前公开报价，记录来源 URL 与规格
+    allowed_tools: ["internet-research/supplier_price_survey", "internet-research/read_public_page", "internet-research/search_public_resources"]
+  - id: gap_check
+    goal: 若无公开报价或历史观测不足，判定缺口原因并写入 data_gaps
+    allowed_tools: ["resource-intelligence/discover_resources_from_gap"]
+output_schema:
+  type: object
+  required: ["findings", "gaps", "method", "next_steps"]
+  properties:
+    findings:
+      type: array
+      items:
+        type: object
+        required: ["claim", "value", "unit", "source_url", "retrieved_at", "confidence"]
+    gaps:
+      type: array
+      items:
+        type: object
+        required: ["slot", "reason", "tried_sources", "queries"]
+    method:
+      type: object
+      required: ["sample_rule", "model", "limits"]
+    next_steps:
+      type: array
+      items:
+        type: string
+gap_rules:
+  - reason: no_public_quotes
+    when: 公开报价为 0 条
+  - reason: insufficient_history
+    when: 历史观测日少于 35 日或间隔远大于预期
+acceptance:
+  - 0 报价时不得输出虚构价格数字
+  - findings 中每条数字必须带 source_url 与 retrieved_at
+  - next_steps 中代理指标需标注“代理，不是地区现货”

@@ -1,7 +1,7 @@
 import argparse, json, hashlib
 from pathlib import Path
 from openpyxl import load_workbook
-from resource_registry.db import connect
+from resource_registry.db import connect, ensure_initial_schema
 
 SHEET = "资源总表（619项）"
 
@@ -23,6 +23,7 @@ def main():
 
     inserted = 0
     skipped = 0
+    ensure_initial_schema()
     with connect() as conn:
       for row_no, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
         if not row or not val(row, 4):

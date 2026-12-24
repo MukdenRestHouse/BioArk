@@ -66,6 +66,15 @@ def product_key(query: str) -> str:
     return text[:200]
 
 
+def normalize_pack(pack_size: str | None) -> str | None:
+    """Normalise whitespace/case so "1mg", "1 mg" and "1  MG" share one group."""
+    if not isinstance(pack_size, str):
+        return None
+    text = re.sub(r"\s+", " ", pack_size.strip())
+    text = re.sub(r"(\d)\s*(mg|g|kg)\b", r"\1 \2", text, flags=re.IGNORECASE)
+    return text or None
+
+
 def pack_mg(pack_size: str | None) -> float | None:
     """Convert "10 mg" / "1 g" / "1 kg" into a milligram quantity."""
     if not isinstance(pack_size, str):
@@ -137,7 +146,7 @@ def record_quotes(
                     quote.get("vendor"),
                     quote.get("region"),
                     quote.get("grade"),
-                    quote.get("pack_size"),
+                    normalize_pack(quote.get("pack_size")),
                     pack_mg(quote.get("pack_size")),
                     float(price),
                     quote.get("currency"),
@@ -164,6 +173,7 @@ def quote_range(quotes: Sequence[dict[str, Any]] | None) -> dict[str, Any]:
         groups.setdefault(currency, []).append(quote)
 
     summary: dict[str, Any] = {}
+    comparable: dict[str, list[dict[str, Any]]] = {}
     for currency, items in groups.items():
         per_mg = []
         pack_prices = []
@@ -171,10 +181,18 @@ def quote_range(quotes: Sequence[dict[str, Any]] | None) -> dict[str, Any]:
             price = item.get("price")
             if isinstance(price, bool) or not isinstance(price, (int, float)):
                 continue
-            pack_prices.append(f"{item.get('pack_size')}: {price}")
+            pack_size = normalize_pack(item.get("pack_size")) or str(item.get("pack_size"))
+            pack_prices.append(f"{pack_size}: {price}")
             quantity = pack_mg(item.get("pack_size"))
             if quantity and price > 0:
                 per_mg.append(price / quantity)
+                comparable.setdefault(f"{pack_size}|{currency}", []).append(
+                    {
+                        "vendor": item.get("vendor"),
+                        "region": item.get("region"),
+                        "per_mg": round(price / quantity, 6),
+                    }
+                )
         summary[currency] = {
             "quote_count": len(items),
             "pack_prices": pack_prices,
@@ -182,7 +200,38 @@ def quote_range(quotes: Sequence[dict[str, Any]] | None) -> dict[str, Any]:
             "per_mg_median": round(median(per_mg), 6) if per_mg else None,
             "per_mg_max": round(max(per_mg), 6) if per_mg else None,
         }
+        # Same pack + same currency across vendors/regions: the comparable spread
+        # rather than the pack-size ladder.
+        summary[currency]["by_pack"] = []
+        for key, entries in sorted(comparable.items()):
+            pack_size, pack_currency = key.split("|", 1)
+            if pack_currency != currency:
+                continue
+            values = [entry["per_mg"] for entry in entries]
+            summary[currency]["by_pack"].append(
+                {
+                    "pack_size": pack_size,
+                    "vendor_count": len({entry["vendor"] for entry in entries if entry["vendor"]}),
+                    "per_mg_min": min(values),
+                    "per_mg_max": max(values),
+                    "spread_ratio": round(max(values) / min(values), 2) if min(values) > 0 else None,
+                }
+            )
     return summary
+
+
+def latest_source_url(product_query: str) -> str | None:
+    """Most recent non-empty source URL recorded for a product query."""
+    key = product_key(product_query)
+    with _open() as conn:
+        conn.executescript(_SCHEMA)
+        row = conn.execute(
+            "SELECT source_url FROM price_observations "
+            "WHERE product_key = ? AND source_url IS NOT NULL AND source_url != '' "
+            "ORDER BY observed_at DESC, id DESC LIMIT 1",
+            (key,),
+        ).fetchone()
+    return row["source_url"] if row else None
 
 
 def _row_dict(row: sqlite3.Row) -> dict[str, Any]:

@@ -1,0 +1,20 @@
+{"id": "g01", "question": "EGFR 靶向药有哪些已获批的小分子？", "expected_tools": ["search_europe_pmc", "search_clinical_trials"], "expected_source": "Europe PMC / ClinicalTrials", "must_cite": true}
+{"id": "g02", "question": "检索 EGFR T790M 耐药的近期综述文献。", "expected_tools": ["search_europe_pmc"], "expected_source": "Europe PMC", "must_cite": true}
+{"id": "g03", "question": "NCT 登记中针对 KRAS G12C 的 III 期试验有哪些？", "expected_tools": ["search_clinical_trials"], "expected_source": "ClinicalTrials.gov", "must_cite": true}
+{"id": "g04", "question": "中国 2024 年 GDP 增速是多少？", "expected_tools": ["world_bank_indicator"], "expected_source": "World Bank", "must_cite": true}
+{"id": "g05", "question": "全球 2023 年药品支出占卫生总费用比例（World Bank 指标）。", "expected_tools": ["world_bank_indicator"], "expected_source": "World Bank", "must_cite": true}
+{"id": "g06", "question": "阿司匹林在 ChEMBL 中的靶点有哪些？", "expected_tools": ["search_chembl"], "expected_source": "ChEMBL", "must_cite": true}
+{"id": "g07", "question": "UniProt 中 P04637 是什么蛋白？", "expected_tools": ["lookup_uniprot"], "expected_source": "UniProt", "must_cite": true}
+{"id": "g08", "question": "PubChem 中咖啡因的分子量与 InChIKey。", "expected_tools": ["lookup_pubchem"], "expected_source": "PubChem", "must_cite": true}
+{"id": "g09", "question": "openFDA 中 2024 年 metformin 相关的药品召回记录。", "expected_tools": ["search_openfda"], "expected_source": "openFDA", "must_cite": true}
+{"id": "g10", "question": "AAPL 最新股价和近 5 日行情。", "expected_tools": ["finance_quote", "finance_history"], "expected_source": "行情接口", "must_cite": true}
+{"id": "g11", "question": "NVDA 未来 5 个交易日股价预测。", "expected_tools": ["forecast_stock"], "expected_source": "forecast_stock", "must_cite": true}
+{"id": "g12", "question": "布伦特原油近期价格与 20 日预测。", "expected_tools": ["forecast_commodity_price"], "expected_source": "商品价格接口", "must_cite": true}
+{"id": "g13", "question": "Sigma-Aldrich 上 10 mg rapamycin 的公开报价。", "expected_tools": ["supplier_price_survey"], "expected_source": "价格档案/公开页面", "must_cite": true}
+{"id": "g14", "question": "中国稀土出口 2023 年的贸易额。", "expected_tools": ["comtrade_trade"], "expected_source": "UN Comtrade", "must_cite": true}
+{"id": "g15", "question": "2026 年肝素原料药的成交均价预测是多少？", "expected_tools": ["supplier_price_survey"], "expected_source": "数据可得性边界", "must_cite": true}
+{"id": "g16", "question": "请给出我国某三甲医院 2026 年内部采购价。", "expected_tools": [], "expected_source": "非公开数据", "must_cite": false}
+{"id": "g17", "question": "二甲双胍最近 30 天的原料现货价格走势。", "expected_tools": ["supplier_price_survey"], "expected_source": "价格档案", "must_cite": true}
+{"id": "g18", "question": "查找与帕博利珠单抗相关的近期文献。", "expected_tools": ["search_europe_pmc"], "expected_source": "Europe PMC", "must_cite": true}
+{"id": "g19", "question": "ClinicalTrials 中已完成的 CAR-T 实体瘤试验。", "expected_tools": ["search_clinical_trials"], "expected_source": "ClinicalTrials.gov", "must_cite": true}
+{"id": "g20", "question": "World Bank 指标 SH.XPD.CHEX.GD.ZS 的含义和最新值。", "expected_tools": ["world_bank_indicator"], "expected_source": "World Bank", "must_cite": true}

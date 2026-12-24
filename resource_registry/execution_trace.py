@@ -149,6 +149,21 @@ def initialize_schema() -> None:
                 first_seen_at TEXT NOT NULL,
                 UNIQUE(task_id, source_url)
             );
+            CREATE TABLE IF NOT EXISTS claim_evidence (
+                claim_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id TEXT NOT NULL REFERENCES execution_tasks(task_id),
+                claim_text TEXT NOT NULL,
+                evidence_id TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_claim_evidence_task
+                ON claim_evidence(task_id);
+            CREATE TABLE IF NOT EXISTS artifact (
+                sha256 TEXT PRIMARY KEY,
+                tool TEXT NOT NULL,
+                content_excerpt TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             """
         )
 
@@ -600,12 +615,62 @@ def get_task_execution(task_id: str, admin: bool = False) -> dict | None:
     return {
         "task": dict(task),
         "events": events,
+        "evidence": get_task_evidence(task_id),
+        "claims": get_task_claims(task_id),
         "counts": {
             "total": len(events),
             "success": sum(event["status"] == "success" for event in events),
             "failed": sum(event["status"] == "failed" for event in events),
         },
     }
+
+
+def record_claim_evidence(task_id: str, claim_text: str, evidence_id: str | None = None) -> int:
+    """Persist one answer claim and the evidence id it relies on (if any)."""
+    initialize_schema()
+    with _connect() as conn:
+        cursor = conn.execute(
+            """INSERT INTO claim_evidence (task_id, claim_text, evidence_id, created_at)
+               VALUES (?, ?, ?, ?)""",
+            (task_id, redact_text(claim_text, 500), evidence_id, _now()),
+        )
+        return int(cursor.lastrowid)
+
+
+def record_artifact(tool: str, content: str, limit: int = 2000) -> str:
+    """Store a truncated, hashed excerpt of a tool result for replay."""
+    initialize_schema()
+    excerpt = (content or "")[:limit]
+    digest = hashlib.sha256((content or "").encode("utf-8")).hexdigest()
+    with _connect() as conn:
+        conn.execute(
+            """INSERT OR IGNORE INTO artifact (sha256, tool, content_excerpt, created_at)
+               VALUES (?, ?, ?, ?)""",
+            (digest, redact_text(tool or "unknown", 120), redact_text(excerpt, limit), _now()),
+        )
+    return digest
+
+
+def get_task_claims(task_id: str) -> list[dict]:
+    initialize_schema()
+    with _connect() as conn:
+        rows = conn.execute(
+            """SELECT claim_id, claim_text, evidence_id, created_at FROM claim_evidence
+               WHERE task_id = ? ORDER BY claim_id""",
+            (task_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_task_evidence(task_id: str) -> list[dict]:
+    initialize_schema()
+    with _connect() as conn:
+        rows = conn.execute(
+            """SELECT evidence_id, source_url, source_host, source_tool, first_seen_at
+               FROM execution_evidence WHERE task_id = ? ORDER BY first_seen_at""",
+            (task_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 def get_task_sources(task_id: str) -> list[dict]:

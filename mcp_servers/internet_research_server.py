@@ -463,14 +463,206 @@ async def _targetmol_region_prices(
         return [], f"{region}目录查询失败：{type(exc).__name__}"
 
 
+MCE_DOMAIN = "www.medchemexpress.com"
+MCE_SEARCH_URL = f"https://{MCE_DOMAIN}/search.html"
+# MCE product pages embed the full quote table in an inline JSON blob and weigh
+# ~2.5 MiB, so this source gets a larger (still bounded) page limit.
+MCE_MAX_PAGE_BYTES = 4 * 1024 * 1024
+_MCE_RESULT_BLOCK_RE = re.compile(
+    r'<div class="search_type_list_content list-product-info" data-catalogno="([^"]+)">(.*?)'
+    r'(?=<div class="search_type_list_content|$)',
+    re.S,
+)
+_MCE_PRICE_ROW_RE = re.compile(
+    r'"originalSize":"(?P<size>[^"]+)".{0,200}?'
+    r'"packageType":"(?P<status>[^"]+)".{0,200}?'
+    r'"price":"(?P<price>[\d,]+(?:\.\d+)?)","priceCn":"(?P<price_cn>[\d,]+(?:\.\d+)?)"',
+    re.S,
+)
+
+
+_MCE_FORM_WORD_EQUIVALENTS = {
+    "hydrochloride": "hcl",
+    "hcl": "hcl",
+    "dihydrochloride": "hcl2",
+    "hydrobromide": "hbr",
+    "hbr": "hbr",
+    "sodium": "na",
+    "na": "na",
+    "disodium": "na2",
+    "potassium": "k",
+    "k": "k",
+}
+
+
+def _mce_form_words(value: str) -> set[str]:
+    return {
+        _MCE_FORM_WORD_EQUIVALENTS.get(word, word)
+        for word in re.findall(r"[a-z0-9]+", value.casefold())
+        if len(word) >= 2
+    }
+
+
+def _mce_product_links(
+    markup: str, search_url: str, product_query: str
+) -> list[tuple[str, str, str]]:
+    """Pick product cards from the MCE search page (nav links live outside these cards).
+
+    The card title must be fully covered by the query words: "Bacteriostatic
+    Water" must not match "Dexamethasone Water Soluble", and "NAD+" must not
+    match "α-NAD" or "NADH". Salt names compare through their common
+    abbreviations, so "Metformin HCl" still matches "Metformin hydrochloride".
+    """
+    query_words = _mce_form_words(product_query)
+    if not query_words:
+        return []
+    query_is_ascii = not re.search(r"[^\x00-\x7f]", product_query)
+    wants_variant = bool(
+        re.search(r"标准品|杂质|同位素|standard|impurity|deuter", product_query, re.IGNORECASE)
+    )
+    candidates: list[tuple[int, str, str, str]] = []
+    seen: set[str] = set()
+    for catalog_no, block in _MCE_RESULT_BLOCK_RE.findall(markup):
+        name_match = re.search(
+            r'class="[^"]*pro-name[^"]*">\s*<a[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',
+            block,
+            re.S,
+        )
+        if not name_match:
+            continue
+        href, body = name_match.groups()
+        title = _plain_text(body)
+        title_words = _mce_form_words(title)
+        if not title or not title_words or not title_words <= query_words:
+            continue
+        if query_is_ascii and re.search(r"[^\x00-\x7f]", title):
+            continue
+        if not wants_variant and re.search(
+            r"impurity|standard|deuter|(?<![a-z])d\d+(?![a-z])", title, re.IGNORECASE
+        ):
+            continue
+        url = urljoin(search_url, html.unescape(href))
+        if url in seen:
+            continue
+        seen.add(url)
+        # Exact title matches win, so "Metformin HCl" prefers the salt page
+        # over the untitled base compound shown first in the results grid.
+        rank = 0 if title_words == query_words else 1
+        candidates.append((rank, title[:180], url, catalog_no))
+    candidates.sort(key=lambda item: item[0])
+    return [(title, url, catalog_no) for _, title, url, catalog_no in candidates[:2]]
+
+
+def _mce_quotes_from_page(
+    page: str, title: str, catalog_no: str, product_url: str
+) -> list[dict[str, Any]]:
+    """Read the inline quote table; the global page lists USD and RMB prices together."""
+    quotes: list[dict[str, Any]] = []
+    for match in _MCE_PRICE_ROW_RE.finditer(html.unescape(page)):
+        pack_size = re.sub(r"\s+", " ", match.group("size")).strip()
+        if not pack_size:
+            continue
+        availability = (
+            "有现货标记"
+            if re.search(r"stock", match.group("status"), re.IGNORECASE)
+            else "页面未标明"
+        )
+        base = {
+            "product": title,
+            "grade": "科研试剂",
+            "pack_size": pack_size,
+            "availability": availability,
+            "vendor": "MedChemExpress",
+            "catalog_no": catalog_no,
+            "source_url": product_url,
+        }
+        for region, currency, raw_price in (
+            ("美国/全球官网", "USD", match.group("price")),
+            ("中国区目录价", "CNY", match.group("price_cn")),
+        ):
+            try:
+                price = float(raw_price.replace(",", ""))
+            except ValueError:
+                continue
+            if price > 0:
+                quotes.append(
+                    {**base, "region": region, "currency": currency, "price": price}
+                )
+    return quotes
+
+
+async def _mce_region_prices(
+    product_query: str,
+) -> tuple[list[dict[str, Any]], str | None]:
+    if not _mce_form_words(product_query):
+        # The global catalog is indexed by English names; a Chinese-only query
+        # only earns a 404 and would show up as a misleading source error.
+        return [], None
+    search_url = f"{MCE_SEARCH_URL}?q={quote(product_query, safe='')}"
+    try:
+        async with httpx.AsyncClient(
+            timeout=30.0,
+            follow_redirects=True,
+            max_redirects=5,
+            headers={"User-Agent": "BioArk-Research/1.0 (public catalog price lookup)"},
+        ) as client:
+            search_response = await client.get(search_url)
+            search_response.raise_for_status()
+            search_final_url = str(getattr(search_response, "url", search_url))
+            _public_https_url(search_final_url)
+            if urlsplit(search_final_url).hostname != MCE_DOMAIN:
+                raise ValueError("MedChemExpress search redirected outside its catalog")
+            if len(search_response.content) > MCE_MAX_PAGE_BYTES:
+                raise RuntimeError("MedChemExpress search page exceeded the 4 MiB limit")
+            products = _mce_product_links(
+                search_response.text, search_final_url, product_query
+            )
+            if not products:
+                return [], None
+
+            quotes: list[dict[str, Any]] = []
+            for index, (title, product_url, catalog_no) in enumerate(products):
+                product_url = _public_https_url(product_url)
+                if urlsplit(product_url).hostname != MCE_DOMAIN:
+                    continue
+                if index:
+                    # robots.txt asks for Crawl-delay: 1 between requests.
+                    await asyncio.sleep(1.0)
+                response = await client.get(product_url)
+                response.raise_for_status()
+                final_url = str(getattr(response, "url", product_url))
+                _public_https_url(final_url)
+                if urlsplit(final_url).hostname != MCE_DOMAIN:
+                    continue
+                if len(response.content) > MCE_MAX_PAGE_BYTES:
+                    continue
+                quotes.extend(
+                    _mce_quotes_from_page(response.text, title, catalog_no, final_url)
+                )
+            return quotes[:10], None
+    except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+        return [], f"MedChemExpress 目录查询失败：{type(exc).__name__}"
+
+
 async def _supplier_price_survey(query: str) -> dict[str, Any]:
     product_query = _supplier_price_query(query) or query
+    source_labels = ("中国官网", "美国/全球官网", "MedChemExpress 全球站")
     outcomes = await asyncio.gather(
         _targetmol_region_prices(product_query, "中国官网", "www.targetmol.cn", "CNY"),
         _targetmol_region_prices(product_query, "美国/全球官网", "www.targetmol.com", "USD"),
+        _mce_region_prices(product_query),
+        return_exceptions=True,
     )
-    quotes = [quote for regional_quotes, _ in outcomes for quote in regional_quotes]
-    errors = [error for _, error in outcomes if error]
+    quotes: list[dict[str, Any]] = []
+    errors: list[str] = []
+    for label, outcome in zip(source_labels, outcomes):
+        if isinstance(outcome, BaseException):
+            errors.append(f"{label}目录查询失败：{type(outcome).__name__}")
+            continue
+        regional_quotes, error = outcome
+        quotes.extend(regional_quotes)
+        if error:
+            errors.append(error)
 
     archive: dict[str, Any] | None = None
     archive_error: str | None = None
@@ -485,6 +677,7 @@ async def _supplier_price_survey(query: str) -> dict[str, Any]:
         archive_error = f"价格归档不可用：{type(exc).__name__}"
 
     forecast_ready = bool(archive and archive.get("forecast_status") == "ok")
+    gap_info: dict[str, Any] | None = None
     if quotes:
         message = "已按公开目录展示的地区、等级和包装整理参考价；不是批量采购成交价。"
         if archive and not forecast_ready:
@@ -494,13 +687,37 @@ async def _supplier_price_survey(query: str) -> dict[str, Any]:
             )
     else:
         message = (
-            "已查询可访问的中美公开科研试剂目录，但未找到可读取的公开标价；"
+            "已查询可访问的公开科研试剂目录（TargetMol 中美站、MedChemExpress 全球站），"
+            "但未找到可读取的公开标价；"
             "未把缺少地区、等级或包装当作停止条件，也未编造价格。"
+            "该缺口已记录为 data_gap，可用于后续缺口发现或人工补充数据源。"
         )
+        gap_info = {
+            "reason": "no_public_quotes",
+            "tried_sources": list(source_labels),
+            "queries": [product_query],
+            "error_count": len(errors),
+            "retryable": True,
+        }
+        try:
+            from resource_registry import data_gaps
+
+            gap_id = data_gaps.record_gap(
+                product_query,
+                "no_public_quotes",
+                "; ".join(errors)[:500],
+                tried_sources=list(source_labels),
+                queries=[product_query],
+            )
+            gap_info["gap_id"] = gap_id
+        except Exception as exc:  # recording a gap must never break the survey
+            gap_info["gap_id"] = None
+            gap_info["record_error"] = type(exc).__name__
     return {
-        "status": "market_quote_survey",
+        "status": "source_gap" if not quotes else "market_quote_survey",
         "product_query": product_query,
-        "regions_checked": ["中国官网", "美国/全球官网"],
+        "regions_checked": ["中国官网", "美国/全球官网", "中国区目录价"],
+        "vendors_checked": ["TargetMol", "MedChemExpress"],
         "quotes": quotes,
         "quote_count": len(quotes),
         "current_quote_range": quote_spread,
@@ -514,6 +731,7 @@ async def _supplier_price_survey(query: str) -> dict[str, Any]:
             "批量成交价、税费、运费或用户所在地的到岸价。请按页面链接核对实时库存和报价。"
         ),
         "source_errors": errors,
+        **({"gap": gap_info} if gap_info else {}),
     }
 
 

@@ -193,10 +193,17 @@ ERROR_KEYS = {"error", "errors", "message", "detail", "status", "code"}
 
 
 def find_data_path(payload: Any, depth: int = 0) -> str | None:
-    """Breadth-first search for the first non-empty list of records (up to 4 levels)."""
+    """Breadth-first search for the first non-empty list of records (up to 4 levels).
+
+    Keys that look like error/message containers are skipped so a payload like
+    {"errors": [...], "data": []} is not mistaken for a successful data path.
+    """
     if depth > 4 or not isinstance(payload, dict):
         return None
     for key, value in payload.items():
+        key_text = str(key).casefold()
+        if key_text in ERROR_KEYS or key_text.endswith("_errors") or key_text.startswith("error"):
+            continue
         if isinstance(value, list) and value and re.fullmatch(r"[A-Za-z0-9_\-]{1,60}", str(key)):
             return str(key)
     for key, value in payload.items():

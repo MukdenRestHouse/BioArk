@@ -772,11 +772,22 @@ class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
                     url="https://www.targetmol.com/compound/nad%2B",
                 ),
             ),
+            (
+                "www.medchemexpress.com/search.html",
+                FakeResponse(
+                    None,
+                    text="<html><body><p>no matching product</p></body></html>",
+                    headers={"content-type": "text/html"},
+                    url="https://www.medchemexpress.com/search.html?q=NAD%2B",
+                ),
+            ),
         ]
         with patch.object(internet.httpx, "AsyncClient", RoutingFakeClient):
             payload = json.loads(await internet.forecast_commodity_price("NAD+价格"))
 
         self.assertEqual(payload["status"], "market_quote_survey")
+        self.assertEqual(payload["vendors_checked"], ["TargetMol", "MedChemExpress"])
+        self.assertEqual(payload["source_errors"], [])
         self.assertEqual(payload["quote_count"], 4)
         self.assertEqual(
             {(item["region"], item["currency"]) for item in payload["quotes"]},
@@ -800,6 +811,165 @@ class InternetResearchServerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             payload["archived_history"]["forecast_status"], "insufficient_history"
         )
+
+    async def test_mce_catalog_quotes_use_global_page_usd_and_rmb_prices(self):
+        search_page = (
+            '<html><body>'
+            '<div class="search_type_list_content list-product-info" data-catalogno="HY-B0627">'
+            '<div class="pro-name"><a href="metformin.html"><span>Metformin</span></a></div>'
+            "</div>"
+            '<div class="search_type_list_content list-product-info" data-catalogno="HY-B0620">'
+            '<div class="pro-name"><a href="metformin-impurity.html">'
+            "<span>Metformin Impurity</span></a></div>"
+            "</div>"
+            '<div class="search_type_list_content list-product-info" data-catalogno="HY-110228">'
+            '<div class="pro-name"><a href="metformin-d6.html">'
+            "<span>Metformin -d6 hydrochloride</span></a></div>"
+            "</div>"
+            "</body></html>"
+        )
+        product_page = (
+            "<html><body><script>var sizes = ["
+            '{"catalogNo":"HY-B0627","originalSize":"5 mg","packageQuality":"1.0",'
+            '"packageRequire":"5 mg/$32","packageType":"In-stock",'
+            '"preciousMetalsProduct":false,"price":"32","priceCn":"312"},'
+            '{"catalogNo":"HY-B0627","originalSize":"1 g","packageQuality":"1.0",'
+            '"packageRequire":"1 g/$120","packageType":"In-stock",'
+            '"preciousMetalsProduct":false,"price":"120","priceCn":"1,080"}'
+            "];</script></body></html>"
+        )
+        RoutingFakeClient.requests = []
+        RoutingFakeClient.routes = [
+            (
+                "www.medchemexpress.com/search.html",
+                FakeResponse(
+                    None,
+                    text=search_page,
+                    headers={"content-type": "text/html"},
+                    url="https://www.medchemexpress.com/search.html?q=Metformin",
+                ),
+            ),
+            (
+                "www.medchemexpress.com/metformin.html",
+                FakeResponse(
+                    None,
+                    text=product_page,
+                    headers={"content-type": "text/html"},
+                    url="https://www.medchemexpress.com/metformin.html",
+                ),
+            ),
+        ]
+        with patch.object(internet.httpx, "AsyncClient", RoutingFakeClient):
+            quotes, error = await internet._mce_region_prices("Metformin")
+
+        self.assertIsNone(error)
+        fetched = [url for url, _params, _options in RoutingFakeClient.requests]
+        self.assertEqual(fetched[0], "https://www.medchemexpress.com/search.html?q=Metformin")
+        self.assertEqual(fetched[1:], ["https://www.medchemexpress.com/metformin.html"])
+        self.assertTrue(all(item["vendor"] == "MedChemExpress" for item in quotes))
+        self.assertTrue(all(item["catalog_no"] == "HY-B0627" for item in quotes))
+        self.assertTrue(all(item["availability"] == "有现货标记" for item in quotes))
+        self.assertEqual(
+            {(item["region"], item["currency"], item["pack_size"], item["price"]) for item in quotes},
+            {
+                ("美国/全球官网", "USD", "5 mg", 32.0),
+                ("美国/全球官网", "USD", "1 g", 120.0),
+                ("中国区目录价", "CNY", "5 mg", 312.0),
+                ("中国区目录价", "CNY", "1 g", 1080.0),
+            },
+        )
+
+    async def test_mce_failure_does_not_discard_targetmol_quotes(self):
+        search_page = '<a href="/compound/nad%2B">NAD+</a>'
+        product_page = (
+            "<html><body><h1>NAD+</h1>"
+            "<table><tr><td>1 g</td><td>$48</td><td>In Stock</td></tr></table></body></html>"
+        )
+        RoutingFakeClient.requests = []
+        RoutingFakeClient.routes = [
+            (
+                "www.targetmol.cn/search",
+                FakeResponse(
+                    None,
+                    text="",
+                    headers={"content-type": "text/html"},
+                    url="https://www.targetmol.cn/search?keyword=NAD%2B",
+                ),
+            ),
+            (
+                "www.targetmol.com/search",
+                FakeResponse(
+                    None,
+                    text=search_page,
+                    headers={"content-type": "text/html"},
+                    url="https://www.targetmol.com/search?keyword=NAD%2B",
+                ),
+            ),
+            (
+                "www.targetmol.com/compound",
+                FakeResponse(
+                    None,
+                    text=product_page,
+                    headers={"content-type": "text/html"},
+                    url="https://www.targetmol.com/compound/nad%2B",
+                ),
+            ),
+            ("www.medchemexpress.com/search.html", ZeroDivisionError("unexpected")),
+        ]
+        with patch.object(internet.httpx, "AsyncClient", RoutingFakeClient):
+            payload = json.loads(await internet.forecast_commodity_price("NAD+价格"))
+
+        self.assertEqual(payload["status"], "market_quote_survey")
+        self.assertEqual(payload["quote_count"], 1)
+        self.assertEqual(payload["quotes"][0]["vendor"], "TargetMol")
+        self.assertEqual(
+            payload["source_errors"],
+            ["MedChemExpress 全球站目录查询失败：ZeroDivisionError"],
+        )
+
+    async def test_mce_skips_chinese_only_queries_without_a_request(self):
+        RoutingFakeClient.requests = []
+        RoutingFakeClient.routes = []
+        with patch.object(internet.httpx, "AsyncClient", RoutingFakeClient):
+            quotes, error = await internet._mce_region_prices("抑菌水")
+
+        self.assertEqual((quotes, error), ([], None))
+        self.assertEqual(RoutingFakeClient.requests, [])
+
+    def test_mce_product_matching_rejects_unrelated_cards(self):
+        markup = (
+            '<div class="search_type_list_content list-product-info" data-catalogno="HY-A">'
+            '<div class="pro-name"><a href="dexamethasone-water-soluble.html">'
+            "<span>Dexamethasone Water Soluble</span></a></div></div>"
+            '<div class="search_type_list_content list-product-info" data-catalogno="HY-B">'
+            '<div class="pro-name"><a href="alpha-nad.html"><span>α-NAD</span></a></div></div>'
+            '<div class="search_type_list_content list-product-info" data-catalogno="HY-C">'
+            '<div class="pro-name"><a href="nad-addition.html"><span>NAD addition</span></a></div></div>'
+            '<div class="search_type_list_content list-product-info" data-catalogno="HY-D">'
+            '<div class="pro-name"><a href="nad-plus.html"><span>NAD +</span></a></div></div>'
+        )
+        search_url = "https://www.medchemexpress.com/search.html?q=NAD%2B"
+
+        self.assertEqual(
+            internet._mce_product_links(markup, search_url, "Bacteriostatic Water"), []
+        )
+        nad = internet._mce_product_links(markup, search_url, "NAD+")
+        self.assertEqual([title for title, _url, _cat in nad], ["NAD +"])
+        self.assertEqual(nad[0][1], "https://www.medchemexpress.com/nad-plus.html")
+
+    def test_mce_product_matching_prefers_the_named_salt(self):
+        markup = (
+            '<div class="search_type_list_content list-product-info" data-catalogno="HY-B0627">'
+            '<div class="pro-name"><a href="metformin.html"><span>Metformin</span></a></div></div>'
+            '<div class="search_type_list_content list-product-info" data-catalogno="HY-17471A">'
+            '<div class="pro-name"><a href="metformin-hydrochloride.html">'
+            "<span>Metformin hydrochloride</span></a></div></div>"
+        )
+        search_url = "https://www.medchemexpress.com/search.html?q=Metformin%20HCl"
+
+        picks = internet._mce_product_links(markup, search_url, "Metformin HCl")
+        self.assertEqual(picks[0][0], "Metformin hydrochloride")
+        self.assertEqual(picks[0][2], "HY-17471A")
 
     def test_supplier_price_query_keeps_product_name_when_horizon_is_stated(self):
         self.assertEqual(

@@ -93,3 +93,27 @@
 - `mcp_servers/internet_research_server.py:_supplier_price_survey`：TargetMol 中美站 + MedChemExpress；limitations 明确"不代表批量成交价/税费/运费/到岸价"
 - `forecast_commodity_price`：世界银行 Pink Sheet，scope 注明"Monthly international reference prices in nominal US dollars... not a country-specific spot quote"
 - README 未提交段落：TargetMol CN 412 / 阿拉丁 WAF / 麦克林签名 / APExBIO robots 不绕过，失败列入 source_errors
+
+---
+
+# 2026-12-18 更新版 · 12/03–12/18 进展与终局判断
+
+> 生成方式：`build_deck_1218.py`（python-pptx，1280×720，沿用本文档配色与字体约定）
+> 产物：`BioArk近期进展汇报_20261218.pptx`（6 页；旧 8 页 `BioArk近期进展汇报.pptx` 保留不动）
+
+精简原则：去掉目录页、能力闭环流程图、检索/呈现工程细节与三级应对独立页，把有效信息并入 6 页。
+
+| 页 | 主题 | 关键内容 |
+| :-- | :-- | :-- |
+| 1 | 封面 | 12/03–12/18：公开信息边界内的最后一项改进；档案 22 条/1 天 → 463 条/75 天，294 测试 |
+| 2 | 12/03–12/18 进展总览 | 时间线 5 条：12/05 Markdown、12/07 因果试后移除（-662 行）、12/07 任务引擎+价格档案（+2086/-954）、12/08 MCE 目录价+滚动修复、12/18 Wayback 回填；KPI：294 测试 / API v21 / 463 条观测 |
+| 3 | 今天的改动：Wayback 回填 | 4 步流程 + 实测：Rapamycin 38→28 日/269 条、Aspirin 25→23 日/77 条、Paclitaxel 30→22 日/85 条；全部 insufficient_history |
+| 4 | 难以解决的问题（硬伤） | 目录价≠成交价 / 无公开历史序列 / 反爬不绕过 / 公开存档也稀疏；右卡"为什么说已经到顶" |
+| 5 | 对照最初四条要求 | ①全球信息+子智能体 ②垂直大模型+自主进化（未微调） ③ontology ④NLP 提取：已做 / 结论 |
+| 6 | 结论：已到天花板 | 增量已收口、公开信息能拿的都拿了、公开渠道内无提升空间；继续只能换数据源 |
+
+事实来源（2026-12-18 实测）：
+- 全量单测 294 项通过（新增 `tests/test_archive_prices.py` 10 项）；`web_gateway.py` `GATEWAY_API_VERSION = 21`
+- `resource_registry/price_archive.db`：463 条观测 / 75 个观测日；rapamycin 269/28、aspirin 77/23、paclitaxel 85/22、metformin 28/4、烟酰胺 4/1
+- Wayback CDX 可用快照日：rapamycin 38、paclitaxel 30、resveratrol 28、aspirin 25、metformin 11；bacteriostatic water 0
+- `scripts/backfill_price_archive.py` 实测回填输出（errors 如实记录，不补数）

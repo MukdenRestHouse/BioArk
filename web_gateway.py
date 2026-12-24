@@ -39,6 +39,8 @@ MAX_AGENT_ROUNDS = 3
 MAX_AGENT_CALLS = 6
 MAX_AGENT_TOOLS = 15
 MAX_CHAT_PROGRESS_ENTRIES = 100
+STATIC_ALLOWED_FILES = {"index.html", "reports/resource_audit_data.js"}
+STATIC_ALLOWED_PREFIXES = ("static/",)
 MCP_TOOL_CACHE_SECONDS = 60
 TELEMETRY_EVENTS = deque(maxlen=500)
 TELEMETRY_LOCK = threading.Lock()
@@ -325,6 +327,117 @@ SPECIALIST_AGENTS = {
     },
 }
 
+# Explicit per-agent tool preferences. When a specialist's pooled tools exceed
+# MAX_AGENT_TOOLS, these are placed first so tools named in the agent's
+# instruction (e.g. forecast_stock for internet-research) stay visible instead
+# of being hidden by round-robin truncation.
+AGENT_PREFERRED_TOOLS = {
+    "internet-research": (
+        "forecast_stock",
+        "forecast_commodity_price",
+        "finance_quote",
+        "finance_history",
+        "analyze_stock",
+        "search_company_news",
+        "get_company_financials",
+        "read_public_page",
+        "search_europe_pmc",
+        "search_public_resources",
+        "search_duckduckgo",
+        "search_wikipedia",
+    ),
+    "resource-intelligence": (
+        "register_public_resource",
+        "discover_resources_from_gap",
+        "evaluate_resource_candidate",
+        "build_connector_scaffold",
+        "search_public_resources",
+        "read_public_page",
+        "search_europe_pmc",
+    ),
+    "research-evidence": (
+        "search_literature",
+        "search_europe_pmc",
+        "search_crossref",
+        "search_openalex",
+        "search_public_resources",
+        "read_public_page",
+    ),
+    "clinical-research": (
+        "search_clinical_trials",
+        "search_literature",
+        "search_europe_pmc",
+    ),
+    "public-health": (
+        "get_world_bank_indicator",
+        "search_europe_pmc",
+    ),
+    "global-intelligence": (
+        "search_company_news",
+        "search_financial_company",
+        "get_company_financials",
+        "search_public_resources",
+    ),
+    "model-intelligence": (
+        "search_model_catalogs",
+        "list_free_hosted_models",
+        "invoke_free_hosted_model",
+        "search_model_registry",
+        "register_model_candidate",
+    ),
+    "biomedical-knowledge": (
+        "search_domain_resources",
+        "resource_action_plan",
+    ),
+}
+
+
+def _select_agent_tools(ollama_tools, tool_index, domain_order, preferred_tools=(), limit=MAX_AGENT_TOOLS):
+    """Pick up to ``limit`` tools: preferred ones first, then round-robin by domain."""
+    selected = []
+    selected_names = set()
+
+    def matches(tool, wanted):
+        function_name = tool["function"]["name"]
+        domain_id, tool_name = tool_index.get(function_name, ("", ""))
+        return wanted in (tool_name, function_name, f"{domain_id}/{tool_name}")
+
+    for wanted in preferred_tools:
+        for tool in ollama_tools:
+            function_name = tool["function"]["name"]
+            if function_name in selected_names:
+                continue
+            if matches(tool, wanted):
+                selected.append(tool)
+                selected_names.add(function_name)
+                break
+        if len(selected) >= limit:
+            break
+
+    tools_by_domain = {}
+    for tool in ollama_tools:
+        function_name = tool["function"]["name"]
+        if function_name in selected_names:
+            continue
+        domain_id = tool_index[function_name][0]
+        tools_by_domain.setdefault(domain_id, []).append(tool)
+
+    index = 0
+    while len(selected) < limit:
+        added = False
+        for domain_id in domain_order:
+            available = tools_by_domain.get(domain_id, [])
+            if index < len(available):
+                selected.append(available[index])
+                selected_names.add(available[index]["function"]["name"])
+                added = True
+                if len(selected) == limit:
+                    break
+        if not added:
+            break
+        index += 1
+    return selected
+
 
 def _venv_python():
     """Return the project .venv interpreter path when it exists on disk."""
@@ -389,6 +502,55 @@ def health_payload():
 
 
 DEFAULT_OLLAMA_MODEL = os.getenv("GLOBALBRAIN_OLLAMA_MODEL", "qwen3.5:9b")
+MODELS_CONFIG_PATH = PROJECT_ROOT / "config" / "models.yaml"
+
+
+def load_model_config():
+    """Read the ollama section of config/models.yaml (no YAML dependency).
+
+    Environment variables keep the highest priority; this file is the fallback
+    so model parameters no longer need to be changed in code.
+    """
+    config = {
+        "model": "qwen3.5:9b",
+        "base_url": "http://127.0.0.1:11434",
+        "num_ctx": 16384,
+        "num_predict": 2048,
+        "think": False,
+        "keep_alive": "30m",
+    }
+    try:
+        text = MODELS_CONFIG_PATH.read_text(encoding="utf-8")
+    except OSError:
+        return config
+    in_ollama = False
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].rstrip()
+        if not line.strip():
+            continue
+        if not line.startswith(" ") and line.strip() == "ollama:":
+            in_ollama = True
+            continue
+        if not line.startswith(" ") and line.rstrip().endswith(":"):
+            in_ollama = False
+            continue
+        if not in_ollama or ":" not in line:
+            continue
+        key, _, value = line.strip().partition(":")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if not value:
+            continue
+        if key in ("model", "base_url", "keep_alive"):
+            config[key] = value
+        elif key in ("num_ctx", "num_predict"):
+            try:
+                config[key] = int(value)
+            except ValueError:
+                pass
+        elif key == "think":
+            config[key] = value.casefold() in {"1", "true", "yes"}
+    return config
 
 
 def _model_name():
@@ -397,7 +559,7 @@ def _model_name():
     Read lazily so tests and scripts can override GLOBALBRAIN_OLLAMA_MODEL after
     import; switching models then needs exactly one config change.
     """
-    return os.getenv("GLOBALBRAIN_OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    return os.getenv("GLOBALBRAIN_OLLAMA_MODEL") or load_model_config()["model"]
 
 
 def _ollama_chat_options():
@@ -413,19 +575,24 @@ def _ollama_chat_options():
     guard; keep it comfortably above a normal long answer, otherwise replies are
     cut off mid-sentence with ``done_reason="length"``.
     """
+    config = load_model_config()
     try:
-        num_ctx = int(os.getenv("GLOBALBRAIN_OLLAMA_NUM_CTX", "16384"))
+        num_ctx = int(os.getenv("GLOBALBRAIN_OLLAMA_NUM_CTX", str(config["num_ctx"])))
     except (TypeError, ValueError):
         num_ctx = 16384
     num_ctx = max(2048, min(num_ctx, 131072))
     try:
-        num_predict = int(os.getenv("GLOBALBRAIN_OLLAMA_NUM_PREDICT", "2048"))
+        num_predict = int(
+            os.getenv("GLOBALBRAIN_OLLAMA_NUM_PREDICT", str(config["num_predict"]))
+        )
     except (TypeError, ValueError):
         num_predict = 2048
     num_predict = max(256, min(num_predict, 8192))
-    think = os.getenv("GLOBALBRAIN_OLLAMA_THINK", "").strip().casefold() in {
-        "1", "true", "yes"
-    }
+    think_env = os.getenv("GLOBALBRAIN_OLLAMA_THINK", "").strip().casefold()
+    if think_env:
+        think = think_env in {"1", "true", "yes"}
+    else:
+        think = bool(config.get("think"))
     return {
         "options": {"num_ctx": num_ctx, "num_predict": num_predict},
         "think": think,
@@ -440,7 +607,9 @@ def _ollama_chat_payload(model, messages, tools=None, stream=False):
         "stream": bool(stream),
         # Keep the model resident between questions: reloading a 9B model costs
         # 10-20 s, which otherwise shows up as a very slow first answer.
-        "keep_alive": os.getenv("GLOBALBRAIN_OLLAMA_KEEP_ALIVE", "30m"),
+        "keep_alive": os.getenv(
+            "GLOBALBRAIN_OLLAMA_KEEP_ALIVE", load_model_config()["keep_alive"]
+        ),
     }
     payload.update(_ollama_chat_options())
     if tools:
@@ -704,14 +873,49 @@ BOUNDED_ANSWER_PHRASES = (
 )
 
 
-def _is_refusal_answer(answer):
-    """Return True when an agent answer is a bare refusal with no usable content."""
+DATA_UNIT_PATTERN = re.compile(
+    r"\d[\d,.]*\s*(?:%|％|美元|元|克|千克|毫克|吨|mg|kg|USD|CNY|RMB|亿|万)",
+    re.IGNORECASE,
+)
+
+
+def assess_answer(answer, has_tool_evidence=False, truncated=False):
+    """Classify whether an answer is a bare refusal with no usable content.
+
+    A substring list alone misfires on answers that already carry partial tool
+    data ("公开渠道无法获取中国现货价。Sigma-Aldrich 报价 120 美元/克…").
+    Answers backed by tool evidence, URLs, or concrete figures are never
+    treated as bare refusals.
+    """
     if not isinstance(answer, str) or not answer.strip():
-        return True
-    text = answer.casefold()
-    if not any(phrase in text for phrase in REFUSAL_PHRASES):
-        return False
-    return not any(phrase in text for phrase in BOUNDED_ANSWER_PHRASES)
+        return {"is_refusal": True, "reason": "empty", "has_data": False}
+    text = answer.strip()
+    folded = text.casefold()
+    has_figure = bool(re.search(r"\d", text))
+    has_url = "http://" in folded or "https://" in folded
+    has_data = bool(has_tool_evidence or has_url or has_figure)
+    mentions_refusal = any(phrase in folded for phrase in REFUSAL_PHRASES)
+    bounded = any(phrase in folded for phrase in BOUNDED_ANSWER_PHRASES)
+    if has_tool_evidence or has_url:
+        return {"is_refusal": False, "reason": "evidence", "has_data": True}
+    if not mentions_refusal:
+        return {"is_refusal": False, "reason": "no_refusal_phrase", "has_data": has_data}
+    if bounded:
+        return {"is_refusal": False, "reason": "bounded_answer", "has_data": has_data}
+    if has_figure and (len(text) >= 24 or DATA_UNIT_PATTERN.search(text)):
+        return {"is_refusal": False, "reason": "partial_data", "has_data": True}
+    if truncated:
+        return {"is_refusal": False, "reason": "truncated", "has_data": has_data}
+    return {"is_refusal": True, "reason": "refusal_phrase", "has_data": has_data}
+
+
+def _is_refusal_answer(answer, has_tool_evidence=False, truncated=False):
+    """Return True when an agent answer is a bare refusal with no usable content."""
+    return assess_answer(
+        answer,
+        has_tool_evidence=has_tool_evidence,
+        truncated=truncated,
+    )["is_refusal"]
 
 
 def load_servers():
@@ -740,6 +944,45 @@ def load_servers():
             "enabled": bool(item.get("enabled", True)),
         }
     return servers
+
+
+# Environment variables every MCP child needs for basic operation (Windows and
+# POSIX), plus prefixes that configure the project itself. Secrets are never
+# inherited wholesale: a server only receives the explicit extras listed below.
+MCP_BASE_ENV_KEYS = (
+    "PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT",
+    "TEMP", "TMP", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+    "LANG", "LC_ALL", "PYTHONIOENCODING", "PYTHONUTF8", "PYTHONPATH",
+    "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY",
+)
+MCP_ENV_EXCLUDED = {"GLOBALBRAIN_ADMIN_TOKEN", "GLOBALBRAIN_AUTO_APPROVE_LEARNED_AGENTS"}
+MCP_SERVER_ENV_ALLOWLIST = {
+    "model-intelligence": ("OPENROUTER_API_KEY",),
+    "internet-research": ("GITHUB_TOKEN", "BIOARK_SEC_USER_AGENT", "GLOBALBRAIN_STRICT_DNS"),
+    "resource-expansion-agents": ("GITHUB_TOKEN",),
+}
+
+
+def _server_env(server):
+    """Build a minimal child-process environment for one MCP server."""
+    env = {}
+    for key, value in os.environ.items():
+        if key in MCP_ENV_EXCLUDED:
+            continue
+        if (
+            key in MCP_BASE_ENV_KEYS
+            or key.startswith("GLOBALBRAIN_")
+            or key.startswith("OLLAMA_")
+        ):
+            env[key] = value
+    for key in MCP_SERVER_ENV_ALLOWLIST.get(server.get("id", ""), ()):
+        if key in os.environ:
+            env[key] = os.environ[key]
+    declared = server.get("env")
+    if isinstance(declared, dict):
+        for key, value in declared.items():
+            env[str(key)] = _expand(str(value))
+    return env
 
 
 def json_safe(value):
@@ -1142,7 +1385,7 @@ async def mcp_list_tools(server):
     params = StdioServerParameters(
         command=server["command"],
         args=server["args"],
-        env=os.environ.copy(),
+        env=_server_env(server),
         cwd=server["cwd"],
     )
     async with stdio_client(params) as (read, write):
@@ -1175,7 +1418,7 @@ async def _mcp_call_tool(server, tool_name, arguments):
     params = StdioServerParameters(
         command=server["command"],
         args=server["args"],
-        env=os.environ.copy(),
+        env=_server_env(server),
         cwd=server["cwd"],
     )
     async with stdio_client(params) as (read, write):
@@ -1322,6 +1565,30 @@ def _tool_call_parts(call):
     return (name if isinstance(name, str) else ""), arguments
 
 
+def _evidence_records(tool_results, max_items=8, excerpt_chars=600):
+    """Turn captured specialist tool results into numbered evidence records."""
+    records = []
+    for item in (tool_results or [])[:max_items]:
+        if not isinstance(item, dict):
+            continue
+        try:
+            excerpt = json.dumps(
+                item.get("content", []), ensure_ascii=False, default=str
+            )
+        except (TypeError, ValueError):
+            excerpt = str(item.get("content", ""))
+        records.append(
+            {
+                "evidence_id": f"E{len(records) + 1}",
+                "domain": item.get("domain"),
+                "tool": item.get("tool"),
+                "success": bool(item.get("success")),
+                "excerpt": excerpt[:excerpt_chars],
+            }
+        )
+    return records
+
+
 async def ollama_chat(
     messages,
     progress_id=None,
@@ -1390,28 +1657,12 @@ async def ollama_chat(
             if isinstance(allowed_domains, (tuple, list))
             else sorted(allowed_domains or {target[0] for target in tool_index.values()})
         )
-        tools_by_domain = {
-            domain_id: [
-                tool
-                for tool in ollama_tools
-                if tool_index[tool["function"]["name"]][0] == domain_id
-            ]
-            for domain_id in domain_order
-        }
-        selected_tools = []
-        index = 0
-        while len(selected_tools) < MAX_AGENT_TOOLS:
-            added = False
-            for domain_id in domain_order:
-                available = tools_by_domain.get(domain_id, [])
-                if index < len(available):
-                    selected_tools.append(available[index])
-                    added = True
-                    if len(selected_tools) == MAX_AGENT_TOOLS:
-                        break
-            if not added:
-                break
-            index += 1
+        selected_tools = _select_agent_tools(
+            ollama_tools,
+            tool_index,
+            domain_order,
+            preferred_tools=AGENT_PREFERRED_TOOLS.get(agent_id, ()),
+        )
         ollama_tools = selected_tools
         selected_names = {tool["function"]["name"] for tool in ollama_tools}
         tool_index = {
@@ -2105,12 +2356,20 @@ async def _agent_orchestrated_chat_impl(messages, progress_id=None, on_event=Non
                 candidate = body.get("message", {}).get("content", "")
                 _record_ollama_call(followup_payload, model_call_started, stats=body)
                 if isinstance(candidate, str) and candidate.strip():
+                    supplement = (
+                        "补充（基于模型知识，未经实时核验）：\n" + candidate
+                    )
+                    combined = (
+                        answer.rstrip() + "\n\n" + supplement
+                        if answer.strip()
+                        else supplement
+                    )
                     if streamed:
                         emit_reset()
-                    emit_delta(candidate)
+                    emit_delta(combined)
                     return (
-                        candidate,
-                        "专业 Agent 未能提供实质内容；以下为基于模型知识的回答，未经实时核验。",
+                        combined,
+                        "专业 Agent 未能提供实质内容；已追加基于模型知识的补充，未经实时核验。",
                     )
             except (ValueError, KeyError, TypeError) as exc:
                 _record_ollama_call(followup_payload, model_call_started, error=exc)
@@ -2485,8 +2744,17 @@ async def _agent_orchestrated_chat_impl(messages, progress_id=None, on_event=Non
                         run["answer"] = agent_result["answer"]
                         run["tool_calls"] = agent_result["tool_calls"]
                         run["warning"] = agent_result.get("warning")
+                        evidence = _evidence_records(agent_result.get("tool_results"))
+                        if evidence:
+                            run["evidence"] = evidence
                         mcp_calls.extend(agent_result["tool_calls"])
-                        current_refusal = _is_refusal_answer(agent_result["answer"])
+                        has_tool_evidence = any(
+                            call.get("success") for call in agent_result["tool_calls"]
+                        )
+                        current_refusal = _is_refusal_answer(
+                            agent_result["answer"],
+                            has_tool_evidence=has_tool_evidence,
+                        )
                         if current_refusal:
                             refusal_detected = True
                             run["refusal_detected"] = True
@@ -2501,6 +2769,23 @@ async def _agent_orchestrated_chat_impl(messages, progress_id=None, on_event=Non
                             "tool_calls": agent_result["tool_calls"],
                             "warning": agent_result.get("warning"),
                         }
+                        if evidence:
+                            result["evidence"] = evidence
+                            result["evidence_rule"] = (
+                                "回答中引用工具数值时标注证据编号（如 [E1]）；"
+                                "只使用证据中出现的事实与数字，不使用证据中没有的数字。"
+                            )
+                            conversation.append(
+                                {
+                                    "role": "system",
+                                    "content": (
+                                        f"【工具证据】{definition['name']} 本轮通过工具返回了 "
+                                        f"{len(evidence)} 条证据，编号 "
+                                        + "、".join(item["evidence_id"] for item in evidence)
+                                        + "。回答中引用这些数据时标注编号（如 [E1]）。"
+                                    ),
+                                }
+                            )
                         if current_refusal:
                             result["refusal_detected"] = True
                             result["master_action"] = (
@@ -2907,7 +3192,26 @@ class GatewayHandler(SimpleHTTPRequestHandler):
             return
         self.serve_static(parsed.path)
 
+    def _same_origin_request(self):
+        """Reject browser requests whose Host or Origin is not this local gateway."""
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host and not (
+            host.startswith("127.0.0.1")
+            or host.startswith("localhost")
+            or host.startswith("[::1]")
+        ):
+            return False
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin:
+            parsed_origin = urlparse(origin)
+            if parsed_origin.netloc.lower() != host:
+                return False
+        return True
+
     def do_POST(self):
+        if not self._same_origin_request():
+            self.send_error_json(HTTPStatus.FORBIDDEN, "Cross-origin requests are not allowed")
+            return
         path = urlparse(self.path).path
         lifecycle_routes = {
             "/api/resource-agents/discover",
@@ -3104,6 +3408,17 @@ class GatewayHandler(SimpleHTTPRequestHandler):
         if PROJECT_ROOT not in candidate.parents and candidate != PROJECT_ROOT:
             self.send_error_json(HTTPStatus.FORBIDDEN, "Invalid file path")
             return
+        try:
+            relative = candidate.relative_to(PROJECT_ROOT).as_posix()
+        except ValueError:
+            self.send_error_json(HTTPStatus.FORBIDDEN, "Invalid file path")
+            return
+        allowed = relative in STATIC_ALLOWED_FILES or any(
+            relative.startswith(prefix) for prefix in STATIC_ALLOWED_PREFIXES
+        )
+        if not allowed:
+            self.send_error_json(HTTPStatus.NOT_FOUND, "File not found")
+            return
         if not candidate.is_file():
             self.send_error_json(HTTPStatus.NOT_FOUND, "File not found")
             return
@@ -3112,6 +3427,9 @@ class GatewayHandler(SimpleHTTPRequestHandler):
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", f"{content_type}; charset=utf-8" if content_type.startswith("text/") or content_type.endswith("javascript") else content_type)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(body)
 
